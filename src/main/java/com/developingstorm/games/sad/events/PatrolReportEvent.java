@@ -4,7 +4,8 @@ import com.developingstorm.games.hexboard.Location;
 import com.developingstorm.games.sad.Unit;
 
 /**
- * A patrolling lookout stopped to report: it saw an unreported enemy, or its route is blocked.
+ * A lookout stopped to report: a patrol or sentry saw an unreported enemy, or a patrol's route
+ * is blocked.
  */
 public class PatrolReportEvent extends AbstractGameEvent {
 
@@ -18,9 +19,16 @@ public class PatrolReportEvent extends AbstractGameEvent {
     private final Unit enemy;
     private final Location location;
     private final int turn;
+    private final boolean fromSentry;
 
     public PatrolReportEvent(Kind kind, Unit patroller, Unit enemy, Location location, int turn) {
+        this(kind, patroller, enemy, location, turn, false);
+    }
+
+    public PatrolReportEvent(Kind kind, Unit patroller, Unit enemy, Location location, int turn,
+            boolean fromSentry) {
         super(GameEventType.PATROL_REPORT);
+        this.fromSentry = fromSentry;
         this.kind = kind;
         this.patroller = patroller;
         this.enemy = enemy;
@@ -48,5 +56,10 @@ public class PatrolReportEvent extends AbstractGameEvent {
 
     public int getTurn() {
         return turn;
+    }
+
+    /** Reported by a sentry that woke, not a patrol: there is no patrol to resume. */
+    public boolean isFromSentry() {
+        return fromSentry;
     }
 }

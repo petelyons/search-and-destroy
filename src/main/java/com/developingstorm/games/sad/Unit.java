@@ -46,6 +46,7 @@ public abstract class Unit {
     public volatile Unit onboard;
     private volatile int createdTurn;
     private volatile Patrol suspendedPatrol;
+    private volatile boolean wokenFromSentry;
     public volatile int dist;
     private volatile Order order;
     private volatile Fleet fleet;
@@ -889,10 +890,11 @@ public abstract class Unit {
                     }
                     // Only load units that are not already on a transport and don't have active orders
                     if (u.isCarried() == false && u.onboard == null) {
-                        // Skip units with non-sentry orders — they're busy
+                        // Skip units with orders other than sentry or skip — they're busy
                         if (
                             u.hasOrders() &&
-                            u.getOrder().getType() != OrderType.SENTRY
+                            u.getOrder().getType() != OrderType.SENTRY &&
+                            u.getOrder().getType() != OrderType.SKIPTURN
                         ) {
                             continue;
                         }
@@ -956,7 +958,36 @@ public abstract class Unit {
         return true;
     }
 
+    /**
+     * A sentry that spotted something: the unit wakes and waits for orders. Skip turn puts it
+     * back on sentry ({@link #returnToSentry()}); any other new order forgets it.
+     */
+    public void wakeFromSentry() {
+        this.order = null;
+        this.life.wake();
+        this.wokenFromSentry = true;
+    }
+
+    public boolean isWokenFromSentry() {
+        return wokenFromSentry;
+    }
+
+    /** Put a sentry woken by a sighting back to sleep. Returns false if it wasn't one. */
+    public boolean returnToSentry() {
+        if (!this.wokenFromSentry) {
+            return false;
+        }
+        assignOrder(newSentryOrder());
+        return true;
+    }
+
+    /** Woke to report a sighting (from patrol or sentry) and is still waiting on the player. */
+    public boolean isWaitingAfterSighting() {
+        return this.suspendedPatrol != null || this.wokenFromSentry;
+    }
+
     public void assignOrder(Order order) {
+        this.wokenFromSentry = false;
         if (order != this.suspendedPatrol && order.getType() != OrderType.SKIPTURN) {
             this.suspendedPatrol = null;
         }

@@ -84,6 +84,9 @@ public class UnitSerializer {
         if (unit.getSuspendedPatrol() != null) {
             json.put("suspendedPatrol", serializeOrderData(unit.getSuspendedPatrol()));
         }
+        if (unit.isWokenFromSentry()) {
+            json.put("wokenFromSentry", true);
+        }
 
         return json;
     }
@@ -234,6 +237,7 @@ public class UnitSerializer {
         }
 
         data.suspendedPatrol = json.getObj("suspendedPatrol");
+        data.wokenFromSentry = Boolean.TRUE.equals(json.getBoolean("wokenFromSentry"));
 
         // Extract order type
         String orderType = json.getString("orderType");
@@ -274,5 +278,6 @@ public class UnitSerializer {
         public String orderType;
         public JsonObj orderData;
         public JsonObj suspendedPatrol;
+        public boolean wokenFromSentry;
     }
 }

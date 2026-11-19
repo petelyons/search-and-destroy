@@ -71,11 +71,22 @@ public class ReportTextTest {
         Unit tr = unit(Type.TRANSPORT, enemy, "Black Gull");
         ReportEntry e = ReportEntry.patrol(new PatrolReportEvent(PatrolReportEvent.Kind.SIGHTING, dd, tr, Location.get(31, 8), 64));
         assertEquals(ReportEntry.Kind.SIGHTING, e.kind());
-        assertEquals("Turn 64 · Patrol sighting · (31,8)", ReportText.header(e));
+        assertEquals("Turn 64 · Sighting · (31,8)", ReportText.header(e));
         assertEquals("SPOTTED", ReportText.badge(e));
         assertEquals("spotted", ReportText.verb(e));
         assertSame(dd, e.patroller());
         assertEquals("Black Gull", e.right().name());
+    }
+
+    @Test
+    public void sentrySightingCardHasNoPatrolToResume() {
+        Unit dd = unit(Type.DESTROYER, human, "Valiant");
+        Unit tr = unit(Type.TRANSPORT, enemy, "Black Gull");
+        ReportEntry e = ReportEntry.patrol(
+            new PatrolReportEvent(PatrolReportEvent.Kind.SIGHTING, dd, tr, Location.get(31, 8), 64, true));
+        assertEquals(ReportEntry.Kind.SIGHTING, e.kind());
+        assertEquals("Valiant", e.left().name());
+        assertNull(e.patroller(), "no Resume patrol button");
     }
 
     @Test

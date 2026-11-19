@@ -5,6 +5,7 @@ import com.developingstorm.games.sad.Game;
 import com.developingstorm.games.sad.Order;
 import com.developingstorm.games.sad.OrderResponse;
 import com.developingstorm.games.sad.OrderType;
+import com.developingstorm.games.sad.PatrolLookout;
 import com.developingstorm.games.sad.ResponseCode;
 import com.developingstorm.games.sad.Unit;
 import java.util.List;
@@ -20,6 +21,18 @@ public class Sentry extends Order {
     }
 
     public OrderResponse executeInternal() {
+        // A human sentry is a lookout: wake and report an unreported enemy in sight
+        if (!this.unit.getOwner().isRobot() && !this.unit.isCarried()) {
+            Unit seen = PatrolLookout.unreportedEnemyInSight(this.game, this.unit);
+            if (seen != null) {
+                this.unit.wakeFromSentry();
+                PatrolLookout.reportSighting(this.game, this.unit, seen);
+                ResponseCode code = this.unit.life().hasMoves()
+                    ? ResponseCode.ORDER_COMPLETE
+                    : ResponseCode.ORDER_AND_TURN_COMPLETE;
+                return new OrderResponse(code, this, null);
+            }
+        }
         if (this.unit.canCarry()) {
             return executeTransport();
         } else {

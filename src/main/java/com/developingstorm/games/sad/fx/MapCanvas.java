@@ -1571,8 +1571,9 @@ public class MapCanvas extends StackPane {
         com.developingstorm.games.sad.Game g = query.getGame();
         switch (action) {
             case SENTRY:
+                boolean wake = CityUnitsDialog.sentryButtonWakes(units);
                 for (Unit u : units) {
-                    if (u.inSentryMode()) {
+                    if (wake) {
                         controller.issueOrder(
                             u,
                             new com.developingstorm.games.sad.orders.SkipTurn(

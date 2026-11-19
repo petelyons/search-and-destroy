@@ -529,6 +529,9 @@ public class GameStateSerializer {
                     unit.assignOrder(order);
                 }
             }
+            if (unitData.wokenFromSentry && unit.getOrder() == null) {
+                unit.wakeFromSentry();
+            }
             if (unitData.suspendedPatrol != null) {
                 Order suspended = reconstructOrder(game, unit, "PATROL", unitData.suspendedPatrol);
                 if (suspended instanceof Patrol p) {

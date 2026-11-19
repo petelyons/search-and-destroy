@@ -8,7 +8,7 @@ import com.developingstorm.games.sad.Unit;
 import com.developingstorm.games.sad.events.PatrolReportEvent;
 
 /**
- * One card in the Reports panel: a battle, or a patrol sighting / blocked route.
+ * One card in the Reports panel: a battle, or a lookout's sighting / a patrol's blocked route.
  * Left is the attacker (battles) or the patrolling unit; right is the defender or the enemy seen.
  */
 public record ReportEntry(
@@ -17,7 +17,7 @@ public record ReportEntry(
     Location location,
     Side left,
     Side right,
-    Unit patroller,
+    Unit patroller, // the patrol to resume from the card; null for battles and sentry sightings
     boolean humanAttacked,
     boolean attackerWon
 ) {
@@ -53,7 +53,8 @@ public record ReportEntry(
         Side left = new Side(p.name, p.getType(), p.getOwner(), null);
         Side right = enemy == null ? null : new Side(enemy.name, enemy.getType(), enemy.getOwner(), null);
         Kind kind = e.getKind() == PatrolReportEvent.Kind.SIGHTING ? Kind.SIGHTING : Kind.BLOCKED;
-        return new ReportEntry(kind, e.getTurn(), e.getLocation(), left, right, p, false, false);
+        Unit resumable = e.isFromSentry() ? null : p;
+        return new ReportEntry(kind, e.getTurn(), e.getLocation(), left, right, resumable, false, false);
     }
 
     private static double fraction(int hits, int max) {

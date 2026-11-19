@@ -23,6 +23,6 @@ public class SightingPulses {
         if (unit == null || !pending.remove(unit)) {
             return false;
         }
-        return !unit.isDead() && unit.getSuspendedPatrol() != null;
+        return !unit.isDead() && unit.isWaitingAfterSighting();
     }
 }

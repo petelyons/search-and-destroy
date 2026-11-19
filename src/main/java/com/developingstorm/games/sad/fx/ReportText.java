@@ -14,7 +14,7 @@ public final class ReportText {
         String turn = "Turn " + e.turn();
         switch (e.kind()) {
             case SIGHTING:
-                return turn + " · Patrol sighting · (" + e.location() + ")";
+                return turn + " · Sighting · (" + e.location() + ")";
             case BLOCKED:
                 return turn + " · Route blocked · (" + e.location() + ")";
             default:

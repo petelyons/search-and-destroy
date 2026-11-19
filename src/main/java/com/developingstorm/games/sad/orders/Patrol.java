@@ -278,16 +278,8 @@ public class Patrol extends Order {
     }
 
     private OrderResponse reportSighting(Unit enemy) {
-        // One report per hex: whatever shares it (cargo, a plane over a ship) is reported with it
-        for (Unit u : this.game.unitsAtLocation(enemy.getLocation())) {
-            if (u.getOwner() != this.unit.getOwner()) {
-                this.unit.getOwner().markReported(u);
-            }
-        }
-        this.unit.getOwner().markReported(enemy);
         suspend();
-        this.game.getEventBus().publish(new PatrolReportEvent(
-            PatrolReportEvent.Kind.SIGHTING, this.unit, enemy, enemy.getLocation(), this.game.getTurn()));
+        PatrolLookout.reportSighting(this.game, this.unit, enemy);
         return woken();
     }
 

@@ -98,7 +98,7 @@ A transport has three states: **loading**, **unloading**, and **normal**.
 
 ### Loading Flow
 
-1. **Auto-load at cities** (`Unit.autoLoad()`) - transports/carriers in sentry at a city automatically pick up compatible units that don't have active non-sentry orders
+1. **Auto-load at cities** (`Unit.autoLoad()`) - transports/carriers in sentry at a city automatically pick up compatible units that are idle (no orders, sentry, or skip turn)
 2. **Auto-load on movement** (`Unit.move()`) - land units moving onto a hex with a friendly transport auto-load; fighters auto-load onto carriers
 3. **Movement resolver** (`MovementResolver.resolveLoad()`) - land units trying to move to water with a transport there get loaded
 
@@ -152,7 +152,7 @@ Orders are the game-logic layer for unit behavior. Key order types:
 |-----------|----------|
 | MOVE | Pathfind to destination, one step per move point |
 | EXPLORE | Find nearest unexplored frontier, move toward it |
-| SENTRY | Sleep until activated (loading state for transports) |
+| SENTRY | Sleep until activated (loading state for transports). A human, uncarried sentry wakes to report an unreported enemy in sight (`Unit.wakeFromSentry`); Skip puts it back on sentry |
 | UNLOAD | For transport: enter unloading mode. For carried unit: activate it |
 | PATROL | Move between waypoints (LINEAR or LOOP) |
 | ATTACK | Move to target for attack |

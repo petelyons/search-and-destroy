@@ -70,4 +70,11 @@ public class SightingPulsesTest {
         game.killUnit(lookout);
         assertFalse(pulses.takeOnFocus(lookout));
     }
+
+    @Test
+    public void pulsesForASentryWokenBySighting() {
+        other.wakeFromSentry();
+        pulses.sighted(other);
+        assertTrue(pulses.takeOnFocus(other));
+    }
 }

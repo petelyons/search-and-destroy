@@ -32,6 +32,12 @@ public class AssignOrderCommand implements GameCommand {
                 unit.getOwner().pushPendingPlay(unit);
                 return;
             }
+            // Skipping a sentry that woke to report means "noted, back to sleep"
+            if (order.getType() == OrderType.SKIPTURN && !unit.getOwner().isRobot()
+                    && unit.returnToSentry()) {
+                unit.getOwner().pushPendingPlay(unit);
+                return;
+            }
             unit.assignOrder(order);
         }
     }

@@ -196,6 +196,14 @@ public class CityUnitsDialog extends Dialog<Void> {
         formFleet.setDisable(!singleCapital);
     }
 
+    /**
+     * "Sentry / Load" toggles: it wakes the selection only when every selected unit is already
+     * on sentry; otherwise it sentries them all (a mixed selection used to flip each unit).
+     */
+    static boolean sentryButtonWakes(List<Unit> units) {
+        return !units.isEmpty() && units.stream().allMatch(Unit::inSentryMode);
+    }
+
     private static class UnitListItem {
 
         private final Unit unit;

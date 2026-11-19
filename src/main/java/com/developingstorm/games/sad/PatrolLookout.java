@@ -1,7 +1,9 @@
 package com.developingstorm.games.sad;
 
+import com.developingstorm.games.sad.events.PatrolReportEvent;
+
 /**
- * What a patrolling unit can see that its owner hasn't been told about yet.
+ * What a lookout (a human unit on patrol or sentry) can see that its owner hasn't been told about yet.
  */
 public final class PatrolLookout {
 
@@ -29,5 +31,22 @@ public final class PatrolLookout {
             }
         }
         return nearest;
+    }
+
+    /**
+     * Tell the owner about {@code enemy}: it and anything sharing its hex (cargo, a plane over a
+     * ship) count as reported, and the Reports panel gets a sighting card.
+     */
+    public static void reportSighting(Game game, Unit lookout, Unit enemy) {
+        Player owner = lookout.getOwner();
+        for (Unit u : game.unitsAtLocation(enemy.getLocation())) {
+            if (u.getOwner() != owner) {
+                owner.markReported(u);
+            }
+        }
+        owner.markReported(enemy);
+        game.getEventBus().publish(new PatrolReportEvent(
+            PatrolReportEvent.Kind.SIGHTING, lookout, enemy, enemy.getLocation(), game.getTurn(),
+            lookout.isWokenFromSentry()));
     }
 }
