@@ -1,6 +1,7 @@
 package com.developingstorm.games.sad.commands;
 
 import com.developingstorm.games.hexboard.Location;
+import com.developingstorm.games.sad.AirRange;
 import com.developingstorm.games.sad.Game;
 import com.developingstorm.games.sad.GroupOrder;
 import com.developingstorm.games.sad.GroupOrders;
@@ -44,7 +45,8 @@ public class GroupOrderCommand implements GameCommand {
             switch (this.order) {
                 case MOVE:
                     Location to = dest.get(u);
-                    if (to == null || to.equals(u.getLocation())) {
+                    if (to == null || to.equals(u.getLocation())
+                        || !AirRange.canReach(game, u, to)) {
                         continue;
                     }
                     assign(game, u, u.newMoveOrder(to));

@@ -1,6 +1,7 @@
 package com.developingstorm.games.sad.fx.modes;
 
 import com.developingstorm.games.hexboard.Location;
+import com.developingstorm.games.sad.AirRange;
 import com.developingstorm.games.sad.Game;
 import com.developingstorm.games.sad.GroupOrder;
 import com.developingstorm.games.sad.Unit;
@@ -104,8 +105,10 @@ public class GroupMoveMode extends AbstractMapCanvasMode {
             gc.setLineCap(StrokeLineCap.ROUND);
             gc.setLineDashes(10, 8);
             gc.setLineDashOffset(-(now / 25.0) % 18);
-            gc.setStroke(LINE.deriveColor(0, 1, 1, 0.85));
             for (Unit u : units) {
+                AirRange.Reach reach = AirRange.reach(game, u, hover);
+                gc.setStroke((reach == AirRange.Reach.OK ? LINE : GameMode.arrowColor(reach))
+                    .deriveColor(0, 1, 1, 0.85));
                 double[] c = canvas.getHexCenter(u.getLocation());
                 gc.strokeLine(c[0], c[1], t[0], t[1]);
             }

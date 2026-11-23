@@ -74,6 +74,7 @@ Use `Game.canPlaceUnit(unit, location)` for all stacking checks.
 - **LAND** units can only move on land hexes
 - **SEA** units can only move on water hexes (and into cities)
 - **AIR** units can move on any hex. They consume fuel every move and must land in a friendly city or on a carrier before fuel runs out or they die.
+- Air range (`AirRange.reach`): each hex burns one fuel except a step into a city. The drag arrow is amber past half the fuel left (unless landing in an own city) and red where the plane would crash; a red drag is refused. City air paths and group moves skip planes that can't reach.
 - Moving into your own city ends your turn and triggers repair (+1 hit) and refuel
 - A unit's moves reset each turn via `Life.resetForTurn()`
 

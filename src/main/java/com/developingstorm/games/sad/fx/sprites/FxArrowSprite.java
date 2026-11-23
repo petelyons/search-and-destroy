@@ -41,6 +41,10 @@ public class FxArrowSprite extends FxSprite {
         setZPos(2);
     }
 
+    public void setColor(Color color) {
+        this.color = color;
+    }
+
     public void setArrow(
         double tailX,
         double tailY,

@@ -1,6 +1,7 @@
 package com.developingstorm.games.sad.fx.modes;
 
 import com.developingstorm.games.hexboard.Location;
+import com.developingstorm.games.sad.AirRange;
 import com.developingstorm.games.sad.Game;
 import com.developingstorm.games.sad.Unit;
 import com.developingstorm.games.sad.controller.GameController;
@@ -11,6 +12,7 @@ import com.developingstorm.games.sad.fx.sprites.FxArrowSprite;
 import javafx.scene.canvas.GraphicsContext;
 import javafx.scene.input.KeyEvent;
 import javafx.scene.input.MouseEvent;
+import javafx.scene.paint.Color;
 
 /**
  * Default game mode for MapCanvas.
@@ -78,7 +80,7 @@ public class GameMode extends AbstractMapCanvasMode {
                 break;
             case DRAG:
                 Unit dragged = MouseGesture.draggedUnit(r, query.getSelectedUnit());
-                if (dragged != null) {
+                if (dragged != null && AirRange.canReach(game, dragged, location)) {
                     canvas.moveUnit(dragged, location);
                 }
                 // A drag that didn't start on the selected unit does nothing (never deselects)
@@ -107,6 +109,7 @@ public class GameMode extends AbstractMapCanvasMode {
 
         if (!location.equals(from)) {
             // Show line from mouse down location to current drag location
+            dragArrow.setColor(arrowColor(AirRange.reach(game, selected, location)));
             showDragLine(from, location);
             canvas.refresh();
         }
@@ -168,6 +171,15 @@ public class GameMode extends AbstractMapCanvasMode {
         gesture.reset();
         rect = null;
         showDragLine(null, null);
+    }
+
+    /** Drag arrow colour: grey, amber past half the fuel left, red where a plane would crash. */
+    static Color arrowColor(AirRange.Reach reach) {
+        return switch (reach) {
+            case OK -> Color.DARKGRAY;
+            case FAR -> Color.ORANGE;
+            case OUT_OF_RANGE -> Color.RED;
+        };
     }
 
     /**

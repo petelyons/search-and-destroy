@@ -1,5 +1,6 @@
 package com.developingstorm.games.sad.edicts;
 
+import com.developingstorm.games.sad.AirRange;
 import com.developingstorm.games.sad.City;
 import com.developingstorm.games.sad.Edict;
 import com.developingstorm.games.sad.EdictType;
@@ -44,6 +45,9 @@ public class SendUnits extends Edict {
         boolean assignedOrders = false;
         if (!units.isEmpty()) {
             for (Unit u : units) {
+                if (!AirRange.canReach(game, u, this.dest.getLocation())) {
+                    continue; // a plane that would run dry on the way stays home
+                }
                 Log.debug(u, "Applying send edict. " + this.travel);
                 u.orderMove(this.dest.getLocation());
 
