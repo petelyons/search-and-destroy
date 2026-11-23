@@ -23,6 +23,8 @@ public class GameMode extends AbstractMapCanvasMode {
     // Mouse interaction state
     private final MouseGesture gesture = new MouseGesture();
     private FxArrowSprite dragArrow;
+    // Shift+drag group-select rectangle, in canvas pixels; null when not drawing
+    private double[] rect;
 
     public GameMode(
         MapCanvas canvas,
@@ -44,6 +46,11 @@ public class GameMode extends AbstractMapCanvasMode {
         if (!isPrimaryButton(event)) {
             return;
         }
+        if (event.isShiftDown()) {
+            gesture.reset();
+            rect = new double[] { event.getX(), event.getY(), event.getX(), event.getY() };
+            return;
+        }
         gesture.pressed(location);
     }
 
@@ -55,6 +62,14 @@ public class GameMode extends AbstractMapCanvasMode {
 
         // Clear drag line
         showDragLine(null, null);
+
+        if (rect != null) {
+            double[] r = rect;
+            rect = null;
+            canvas.refresh();
+            canvas.openGroupOrders(canvas.hexesInRect(r[0], r[1], event.getX(), event.getY()));
+            return;
+        }
 
         MouseGesture.Result r = gesture.released(location);
         switch (r.kind()) {
@@ -78,6 +93,12 @@ public class GameMode extends AbstractMapCanvasMode {
 
     @Override
     public void onMouseDragged(MouseEvent event, Location location) {
+        if (rect != null) {
+            rect[2] = event.getX();
+            rect[3] = event.getY();
+            canvas.refresh();
+            return;
+        }
         Location from = gesture.origin();
         Unit selected = query.getSelectedUnit();
         if (from == null || selected == null || !selected.getLocation().equals(from)) {
@@ -121,17 +142,31 @@ public class GameMode extends AbstractMapCanvasMode {
         if (dragArrow != null && gesture.origin() != null) {
             dragArrow.draw(gc);
         }
+        if (rect != null) {
+            double x = Math.min(rect[0], rect[2]), y = Math.min(rect[1], rect[3]);
+            double w = Math.abs(rect[2] - rect[0]), h = Math.abs(rect[3] - rect[1]);
+            gc.save();
+            gc.setFill(javafx.scene.paint.Color.web("#7fd6ff", 0.12));
+            gc.fillRect(x, y, w, h);
+            gc.setStroke(javafx.scene.paint.Color.web("#7fd6ff"));
+            gc.setLineWidth(1.5);
+            gc.setLineDashes(6, 4);
+            gc.strokeRect(x, y, w, h);
+            gc.restore();
+        }
     }
 
     @Override
     public void enter() {
         gesture.reset();
+        rect = null;
     }
 
     @Override
     public void exit() {
         // Clear any drag state when leaving mode
         gesture.reset();
+        rect = null;
         showDragLine(null, null);
     }
 

@@ -114,4 +114,9 @@ public class GameControllerImpl implements GameController {
     public void togglePauseExecution() {
         game.submitCommand(new TogglePauseExecutionCommand());
     }
+
+    @Override
+    public void issueGroupOrder(List<Unit> units, com.developingstorm.games.sad.GroupOrder order, Location target) {
+        game.submitCommand(new com.developingstorm.games.sad.commands.GroupOrderCommand(units, order, target));
+    }
 }

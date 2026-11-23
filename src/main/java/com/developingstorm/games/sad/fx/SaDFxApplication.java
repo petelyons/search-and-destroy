@@ -51,8 +51,8 @@ public class SaDFxApplication extends Application {
             "Search and Destroy"
         );
 
-        // Initialize the game
-        initializeGame();
+        // Initialize the game at the world size the player picks
+        initializeGame(askWorldSize());
 
         // Create controllers
         controller = new GameControllerImpl(game);
@@ -89,7 +89,17 @@ public class SaDFxApplication extends Application {
     /**
      * Initialize a new game with default settings.
      */
-    private void initializeGame() {
+    /** Ask for the world size before the first map is generated; Medium if dismissed. */
+    private MapSize askWorldSize() {
+        javafx.scene.control.ChoiceDialog<MapSize> dialog =
+            new javafx.scene.control.ChoiceDialog<>(MapSize.MEDIUM, MapSize.values());
+        dialog.setTitle("Search and Destroy");
+        dialog.setHeaderText("Choose the world size");
+        dialog.setContentText("World size:");
+        return dialog.showAndWait().orElse(MapSize.MEDIUM);
+    }
+
+    private void initializeGame(MapSize size) {
         // Reset naming pools
         GameNames.reset();
         ShipNames.reset();
@@ -99,7 +109,7 @@ public class SaDFxApplication extends Application {
         this.currentSaveName = null;
 
         // Generate a fresh map
-        this.map = MapGenerator.generate(MapSize.MEDIUM);
+        this.map = MapGenerator.generate(size);
         this.ctx = new HexBoardContext() {
             @Override
             public int getPrototypeHex() {

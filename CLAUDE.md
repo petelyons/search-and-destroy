@@ -19,7 +19,7 @@ A hex-grid, turn-based strategy game. Players start with one city and one infant
 
 ### Generated maps
 
-- New Game generates a fresh map (`mapgen.MapGenerator.generate(MapSize)`): Small 25×25, Medium 50×50 (default, also used at launch), Large 75×75, X-Large 100×100
+- New Game generates a fresh map (`mapgen.MapGenerator.generate(MapSize)`): Small 25×25, Medium 50×50 (default), Large 75×75, X-Large 100×100. At launch a world-size picker runs before the first map is generated (`SaDFxApplication.askWorldSize`)
 - Separate continents of varied size and count; edge hexes are always water (`forceWaterEdges`, the one place to change that); all water is one connected ocean with no lakes
 - Cities are placed by `mapgen.CityPlacer` on every map: at least 3 hexes apart, shared by continent area, and continents with inland ground get both a coastal and an inland city
 - All randomness goes through `RandomUtil`, so a seed reproduces a map
@@ -161,6 +161,10 @@ Orders are the game-logic layer for unit behavior. Key order types:
 | SKIPTURN | Explicitly skip one turn |
 | DISBAND | Remove the unit |
 | Directional | MOVE_EAST, MOVE_WEST, etc. - single hex in a direction |
+
+### Group orders
+
+Shift+drag on the map draws a rectangle; the current player's uncarried units inside it get one order (`GroupOrderDialog`): Move, Sleep, Wake, Skip turn, Land (aircraft aloft only). A mixed rectangle asks which of Land/Sea/Air to apply it to. Move switches to `GroupMoveMode` to pick a hex; the group converges on it, each unit taking the nearest free hex it can travel on (`GroupOrders.convergeTargets`). Orders are given on the game thread by `GroupOrderCommand`.
 
 Orders return `ResponseCode`: STEP_COMPLETE, TURN_COMPLETE, ORDER_AND_TURN_COMPLETE, ORDER_COMPLETE, YIELD_PASS, DIED, BLOCKED, CANCEL_ORDER.
 

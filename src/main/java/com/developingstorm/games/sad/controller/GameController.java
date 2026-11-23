@@ -117,4 +117,11 @@ public interface GameController {
      * No effect when waiting for orders or after game over.
      */
     void togglePauseExecution();
+
+    /** Give {@code order} to every unit in {@code units}; {@code target} is a MOVE's destination. */
+    void issueGroupOrder(
+        java.util.List<com.developingstorm.games.sad.Unit> units,
+        com.developingstorm.games.sad.GroupOrder order,
+        com.developingstorm.games.hexboard.Location target
+    );
 }

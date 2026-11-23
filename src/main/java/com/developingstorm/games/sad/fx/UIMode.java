@@ -38,5 +38,10 @@ public enum UIMode {
     /**
      * Fleet mode — click members to add them to the flagship's new fleet.
      */
-    FLEET
+    FLEET,
+
+    /**
+     * Group move — pick the hex a group chosen with Shift+drag converges on.
+     */
+    GROUP_MOVE
 }

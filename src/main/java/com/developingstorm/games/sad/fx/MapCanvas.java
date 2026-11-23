@@ -246,6 +246,16 @@ public class MapCanvas extends StackPane {
             )
         );
 
+        this.modeManager.registerMode(
+            com.developingstorm.games.sad.fx.UIMode.GROUP_MOVE,
+            new com.developingstorm.games.sad.fx.modes.GroupMoveMode(
+                this,
+                game,
+                controller,
+                query
+            )
+        );
+
         // Start in GAME mode
         this.modeManager.switchMode(
             com.developingstorm.games.sad.fx.UIMode.GAME
@@ -975,6 +985,66 @@ public class MapCanvas extends StackPane {
     }
 
     /**
+     * Hexes whose centre lies in the pixel rectangle between two corners, plus the hexes under
+     * the corners themselves so a small rectangle still picks something.
+     */
+    public List<Location> hexesInRect(double x1, double y1, double x2, double y2) {
+        double minX = Math.min(x1, x2), maxX = Math.max(x1, x2);
+        double minY = Math.min(y1, y2), maxY = Math.max(y1, y2);
+        Board board = query.getBoard();
+        List<Location> out = new ArrayList<>();
+        for (int y = 0; y < board.getHeight(); y++) {
+            for (int x = 0; x < board.getWidth(); x++) {
+                Location l = Location.get(x, y);
+                double[] c = getHexCenter(l);
+                if (c[0] >= minX && c[0] <= maxX && c[1] >= minY && c[1] <= maxY) {
+                    out.add(l);
+                }
+            }
+        }
+        for (Location corner : new Location[] { pixelToHex(x1, y1), pixelToHex(x2, y2) }) {
+            if (corner != null && !out.contains(corner)) {
+                out.add(corner);
+            }
+        }
+        return out;
+    }
+
+    /**
+     * Offer group orders for the current player's units in {@code hexes}. Move switches to
+     * group-move mode to pick the destination; the rest are given straight away.
+     */
+    public void openGroupOrders(List<Location> hexes) {
+        Player me = query.getCurrentPlayer();
+        if (me == null || me.isRobot()) {
+            return;
+        }
+        List<Unit> units = com.developingstorm.games.sad.GroupOrders.selectable(query.getGame(), me, hexes);
+        if (units.isEmpty()) {
+            return;
+        }
+        GroupOrderDialog dialog = new GroupOrderDialog(units);
+        if (getScene() != null) {
+            dialog.initOwner(getScene().getWindow());
+        }
+        dialog.showAndWait().ifPresent(choice -> {
+            if (choice.units().isEmpty()) {
+                return;
+            }
+            if (choice.order() == com.developingstorm.games.sad.GroupOrder.MOVE) {
+                com.developingstorm.games.sad.fx.modes.GroupMoveMode mode =
+                    (com.developingstorm.games.sad.fx.modes.GroupMoveMode) modeManager.getMode(
+                        com.developingstorm.games.sad.fx.UIMode.GROUP_MOVE);
+                mode.setUnits(choice.units());
+                modeManager.switchMode(com.developingstorm.games.sad.fx.UIMode.GROUP_MOVE);
+            } else {
+                controller.issueGroupOrder(choice.units(), choice.order(), null);
+            }
+        });
+        refresh();
+    }
+
+    /**
      * Convert pixel coordinates to hex location.
      * Returns null if coordinates are outside the board.
      */
@@ -1092,6 +1162,12 @@ public class MapCanvas extends StackPane {
      * Matches Swing GameCommander.showPopup behavior.
      */
     private void handleContextMenu(ContextMenuEvent event) {
+        // Other modes use right-click themselves (e.g. to cancel a group move)
+        if (modeManager != null
+            && modeManager.getCurrentModeType() != com.developingstorm.games.sad.fx.UIMode.GAME) {
+            event.consume();
+            return;
+        }
         Location location = pixelToHex(event.getX(), event.getY());
 
         // Ignore context menu if outside board
