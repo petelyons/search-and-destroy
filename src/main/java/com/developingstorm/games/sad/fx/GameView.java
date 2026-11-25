@@ -154,6 +154,8 @@ public class GameView extends BorderPane {
         setStyle("-fx-background-color: #1e1e1e;");
     }
 
+    private final FxEventPump eventPump = new FxEventPump(Platform::runLater, this::handleGameEvent);
+
     /**
      * Register listeners for game events.
      */
@@ -164,9 +166,8 @@ public class GameView extends BorderPane {
                 new GameEventListener() {
                     @Override
                     public void onGameEvent(GameEvent event) {
-                        // Event bus automatically marshals to EDT (Swing)
-                        // For JavaFX, we need to use Platform.runLater
-                        Platform.runLater(() -> handleGameEvent(event));
+                        // Batched onto the FX thread; see FxEventPump
+                        eventPump.submit(event);
                     }
 
                     @Override
