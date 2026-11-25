@@ -51,66 +51,44 @@ public class SaDFxApplication extends Application {
             "Search and Destroy"
         );
 
-        // Initialize the game at the world size the player picks
-        initializeGame(askWorldSize());
-
-        // Create controllers
-        controller = new GameControllerImpl(game);
-        queryService = new GameQueryServiceImpl(game);
-
-        // Create lifecycle handler
-        GameLifecycleHandler lifecycleHandler = createLifecycleHandler();
-
-        // Create the main view
-        gameView = new GameView(
-            game,
-            controller,
-            queryService,
-            lifecycleHandler
-        );
-
-        // Set up the scene
-        Scene scene = new Scene(gameView, 1200, 800);
-
-        // Use system menu bar on macOS
-        if (System.getProperty("os.name").toLowerCase().contains("mac")) {
-            gameView.useSystemMenuBarProperty().set(true);
-        }
-
-        // Configure stage
+        this.ctx = createContext();
         primaryStage.setTitle("Search and Destroy (JavaFX)");
-        primaryStage.setScene(scene);
+        showSplash();
         primaryStage.show();
-
-        // Start the game thread
-        startGameThread();
     }
 
-    /**
-     * Initialize a new game with default settings.
-     */
-    /** Ask for the world size before the first map is generated; Medium if dismissed. */
-    private MapSize askWorldSize() {
-        javafx.scene.control.ChoiceDialog<MapSize> dialog =
-            new javafx.scene.control.ChoiceDialog<>(MapSize.MEDIUM, MapSize.values());
-        dialog.setTitle("Search and Destroy");
-        dialog.setHeaderText("Choose the world size");
-        dialog.setContentText("World size:");
-        return dialog.showAndWait().orElse(MapSize.MEDIUM);
+    /** The launch screen; returning to it leaves no game running. */
+    private void showSplash() {
+        SplashScreen splash = new SplashScreen(
+            this::askNewGame,
+            this::askLoadGame,
+            Platform::exit,
+            SplashScreen.hasSaves(new File(GameStateSerializer.getSaveDirectory()))
+        );
+        primaryStage.setScene(new Scene(splash, 1200, 800));
     }
 
-    private void initializeGame(MapSize size) {
-        // Reset naming pools
-        GameNames.reset();
-        ShipNames.reset();
-        UnitNames.reset();
+    private void askNewGame() {
+        new NewGameDialog(primaryStage).showAndWait().ifPresent(s ->
+            newGame(s.player1Name, s.player1Type, s.player2Name, s.player2Type, s.mapSize)
+        );
+    }
 
-        // Reset save name for new game
-        this.currentSaveName = null;
+    private void askLoadGame() {
+        SaveGameDialog dialog = new SaveGameDialog(
+            primaryStage,
+            GameStateSerializer.getSaveDirectory()
+        );
+        dialog.showAndWait();
+        File file = dialog.getSelectedFile();
+        if (file != null && file.exists()) {
+            loadGame(file);
+        }
+    }
 
-        // Generate a fresh map
-        this.map = MapGenerator.generate(size);
-        this.ctx = new HexBoardContext() {
+    /** Board context for every game this run; sized from whichever map is open. */
+    private HexBoardContext createContext() {
+        return new HexBoardContext() {
             @Override
             public int getPrototypeHex() {
                 return 0;
@@ -171,18 +149,6 @@ public class SaDFxApplication extends Application {
                 return 0;
             }
         };
-
-        // Create players
-        Player[] players = new Player[2];
-        players[0] = new Player("Player 1", 1);
-        players[1] = new Robot("AI Player", 2);
-
-        UnitNames.autoAssignThemes(players.length);
-
-        // Create game
-        game = new Game(players, map, ctx);
-
-        System.out.println("JavaFX: Game initialized");
     }
 
     /**

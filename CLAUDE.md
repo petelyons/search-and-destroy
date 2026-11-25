@@ -19,7 +19,7 @@ A hex-grid, turn-based strategy game. Players start with one city and one infant
 
 ### Generated maps
 
-- New Game generates a fresh map (`mapgen.MapGenerator.generate(MapSize)`): Small 25×25, Medium 50×50 (default), Large 75×75, X-Large 100×100. At launch a world-size picker runs before the first map is generated (`SaDFxApplication.askWorldSize`)
+- New Game generates a fresh map (`mapgen.MapGenerator.generate(MapSize)`): Small 25×25, Medium 50×50 (default), Large 75×75, X-Large 100×100. At launch a splash screen (`fx.SplashScreen`) offers New Game (the same dialog as File > New: players and map size) or Load Saved Game; no map is generated until one is chosen
 - Separate continents of varied size and count; edge hexes are always water (`forceWaterEdges`, the one place to change that); all water is one connected ocean with no lakes
 - Cities are placed by `mapgen.CityPlacer` on every map: at least 3 hexes apart, shared by continent area, and continents with inland ground get both a coastal and an inland city
 - All randomness goes through `RandomUtil`, so a seed reproduces a map
