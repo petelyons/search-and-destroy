@@ -349,7 +349,7 @@ public class MapCanvas extends StackPane {
             }
         }
 
-        // 1) Draw own units (no fog of war for own units).
+        // 1) Draw own units (no fog of war for own units); every unit when there is no human.
         Unit selectedUnit = query.getSelectedUnit();
         java.util.Map<Location, java.util.List<Unit>> ownUnitsByLocation =
             MapUnitPicker.ownUnitsByLocation(query.getAllUnits(), humanPlayer, selectedUnit);
@@ -384,13 +384,8 @@ public class MapCanvas extends StackPane {
                     isHexSurveilled(humanPlayer, contact);
                 drawContact(contact, currentTurn, debunked);
             }
-        } else {
-            // Spectator / no-fog mode: draw all enemy units live
-            for (Unit unit : query.getAllUnits()) {
-                if (unit.isCarried()) continue;
-                drawUnit(unit);
-            }
         }
+        // With no human (robot-only game) step 1 already drew every player's units
 
         // Update selection sprite based on selected unit
         updateSelectionSprite();

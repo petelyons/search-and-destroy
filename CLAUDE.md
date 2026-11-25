@@ -191,6 +191,7 @@ The game runs on its own thread. When it needs human input, it enters `AWAITING_
 - `Player.isRobot()` returns false; `Robot.isRobot()` returns true
 - Human: `unitsNeedOrders()` pauses game, selects a unit, waits for UI input
 - Robot: `unitsNeedOrders()` consults the brain/captain system for each unit
+- The UI draws the view of `Game.getHumanPlayer()`, the first human. In a robot-only game it is null and the map is in god mode: no fog, every player's units shown
 
 ### Key Patterns
 

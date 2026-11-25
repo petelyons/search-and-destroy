@@ -523,14 +523,19 @@ public class Game implements UnitLens, LocationLens {
     }
 
     /**
-     * Get the human player (always players[0]).
-     * The UI should ALWAYS use this for rendering fog of war,
-     * never currentPlayer() which switches between human and AI.
+     * The player whose view the UI draws: the first human. The UI should use this for fog of
+     * war, never currentPlayer(), which switches between human and AI.
      *
-     * @return The human player
+     * @return the first human player, or null in a robot-only game, where the map shows
+     *     every unit with no fog ("god mode")
      */
     public Player getHumanPlayer() {
-        return this.players[0];
+        for (Player p : this.players) {
+            if (p != null && !p.isRobot()) {
+                return p;
+            }
+        }
+        return null;
     }
 
     private void signalGameThread() {

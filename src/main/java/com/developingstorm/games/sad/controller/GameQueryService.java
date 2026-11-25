@@ -44,11 +44,10 @@ public interface GameQueryService {
     Player getCurrentPlayer();
 
     /**
-     * Get the human player (always players[0]).
-     * The UI should ALWAYS use this for rendering fog of war and explored areas.
-     * This ensures the UI never shows the AI's view of the world.
+     * The first human player. The UI should ALWAYS use this for rendering fog of war and
+     * explored areas, so it never shows the AI's view of the world.
      *
-     * @return The human player
+     * @return the human player, or null in a robot-only game (no fog: every unit is shown)
      */
     Player getHumanPlayer();
 
