@@ -308,6 +308,7 @@ public class SaveGameDialog {
             alert.setTitle("No Selection");
             alert.setHeaderText(null);
             alert.setContentText("Please select a game to load.");
+            alert.initOwner(dialog);
             alert.showAndWait();
             return;
         }
@@ -323,6 +324,7 @@ public class SaveGameDialog {
             alert.setTitle("No Selection");
             alert.setHeaderText(null);
             alert.setContentText("Please select a game to delete.");
+            alert.initOwner(dialog);
             alert.showAndWait();
             return;
         }
@@ -336,6 +338,7 @@ public class SaveGameDialog {
         confirm.setTitle("Confirm Delete");
         confirm.setHeaderText(null);
 
+        confirm.initOwner(dialog);
         Optional<ButtonType> result = confirm.showAndWait();
         if (result.isPresent() && result.get() == ButtonType.YES) {
             if (selected.file.delete()) {
@@ -345,12 +348,14 @@ public class SaveGameDialog {
                 success.setTitle("Deleted");
                 success.setHeaderText(null);
                 success.setContentText("Save file deleted successfully.");
+                success.initOwner(dialog);
                 success.showAndWait();
             } else {
                 Alert error = new Alert(Alert.AlertType.ERROR);
                 error.setTitle("Error");
                 error.setHeaderText(null);
                 error.setContentText("Failed to delete save file.");
+                error.initOwner(dialog);
                 error.showAndWait();
             }
         }

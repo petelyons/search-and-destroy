@@ -317,6 +317,7 @@ public class GameMenuBar extends MenuBar {
                 alert.setContentText(
                     "Save file not found: " + saveFile.getPath()
                 );
+                alert.initOwner(getScene().getWindow());
                 alert.showAndWait();
                 return;
             }
@@ -329,6 +330,7 @@ public class GameMenuBar extends MenuBar {
             alert.setHeaderText("Failed to load game");
             alert.setContentText("Error: " + e.getMessage());
             e.printStackTrace();
+            alert.initOwner(getScene().getWindow());
             alert.showAndWait();
         }
     }
@@ -339,6 +341,7 @@ public class GameMenuBar extends MenuBar {
             alert.setTitle("Cannot Save");
             alert.setHeaderText("No Game in Progress");
             alert.setContentText("No game in progress to save.");
+            alert.initOwner(getScene().getWindow());
             alert.showAndWait();
             return;
         }
@@ -352,6 +355,7 @@ public class GameMenuBar extends MenuBar {
             dialog.setHeaderText("Enter a name for this save:");
             dialog.setContentText("Save name:");
 
+            dialog.initOwner(getScene().getWindow());
             java.util.Optional<String> result = dialog.showAndWait();
             if (result.isPresent() && !result.get().trim().isEmpty()) {
                 String saveName = result.get().trim();
@@ -363,6 +367,7 @@ public class GameMenuBar extends MenuBar {
                 alert.setContentText(
                     "Game saved successfully as '" + saveName + "'"
                 );
+                alert.initOwner(getScene().getWindow());
                 alert.showAndWait();
             }
         } else {
@@ -375,6 +380,7 @@ public class GameMenuBar extends MenuBar {
             alert.setContentText(
                 "Game saved successfully as '" + currentSaveName + "'"
             );
+            alert.initOwner(getScene().getWindow());
             alert.showAndWait();
         }
     }
@@ -385,6 +391,7 @@ public class GameMenuBar extends MenuBar {
             alert.setTitle("Cannot Save");
             alert.setHeaderText("No Game in Progress");
             alert.setContentText("No game in progress to save.");
+            alert.initOwner(getScene().getWindow());
             alert.showAndWait();
             return;
         }
@@ -396,6 +403,7 @@ public class GameMenuBar extends MenuBar {
         dialog.setHeaderText("Enter a name for this save:");
         dialog.setContentText("Save name:");
 
+        dialog.initOwner(getScene().getWindow());
         java.util.Optional<String> result = dialog.showAndWait();
         if (result.isPresent() && !result.get().trim().isEmpty()) {
             String saveName = result.get().trim();
@@ -407,6 +415,7 @@ public class GameMenuBar extends MenuBar {
             alert.setContentText(
                 "Game saved successfully as '" + saveName + "'"
             );
+            alert.initOwner(getScene().getWindow());
             alert.showAndWait();
         }
     }
@@ -513,6 +522,7 @@ public class GameMenuBar extends MenuBar {
                 "A turn-based strategy game\n\n" +
                 "JavaFX Version"
         );
+        alert.initOwner(getScene().getWindow());
         alert.showAndWait();
     }
 }

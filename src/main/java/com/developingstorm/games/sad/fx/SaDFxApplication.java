@@ -341,6 +341,7 @@ public class SaDFxApplication extends Application {
                 alert.setTitle("Load Failed");
                 alert.setHeaderText("Failed to load game");
                 alert.setContentText("Error: " + e.getMessage());
+                alert.initOwner(primaryStage);
                 alert.showAndWait();
             }
         });
@@ -430,6 +431,7 @@ public class SaDFxApplication extends Application {
                 alert.setTitle("New Game Failed");
                 alert.setHeaderText("Failed to create new game");
                 alert.setContentText("Error: " + e.getMessage());
+                alert.initOwner(primaryStage);
                 alert.showAndWait();
             });
         }
@@ -457,6 +459,7 @@ public class SaDFxApplication extends Application {
                 alert.setTitle("Save Failed");
                 alert.setHeaderText("Failed to save game");
                 alert.setContentText("Error: " + e.getMessage());
+                alert.initOwner(primaryStage);
                 alert.showAndWait();
             });
         }

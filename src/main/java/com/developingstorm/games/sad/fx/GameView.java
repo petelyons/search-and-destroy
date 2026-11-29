@@ -323,6 +323,7 @@ public class GameView extends BorderPane {
         alert.setTitle("Game Over");
         alert.setHeaderText(msg.header());
         alert.setContentText(msg.content());
+        alert.initOwner(getScene().getWindow());
         alert.show();
     }
 
@@ -340,6 +341,7 @@ public class GameView extends BorderPane {
                 "Please check the console for details.\n\n" +
                 "The application will now exit."
         );
+        alert.initOwner(getScene().getWindow());
         alert.showAndWait();
 
         // Exit the application

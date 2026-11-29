@@ -1629,6 +1629,7 @@ public class MapCanvas extends StackPane {
             unitsAtCity,
             (action, selected) -> applyCityDialogAction(action, selected)
         );
+        dialog.initOwner(getScene().getWindow());
         dialog.showAndWait();
     }
 
