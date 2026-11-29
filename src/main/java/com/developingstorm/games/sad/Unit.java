@@ -790,7 +790,8 @@ public abstract class Unit {
                 if (
                     this.game.getBoard().onBoard(adjacent) &&
                     this.game.getBoard().isTravelable(carriedUnit, adjacent) &&
-                    this.game.canPlaceUnit(carriedUnit, adjacent)
+                    this.game.canPlaceUnit(carriedUnit, adjacent) &&
+                    !isOthersCity(adjacent)
                 ) {
                     disembarkHex = adjacent;
                     break;
@@ -827,6 +828,12 @@ public abstract class Unit {
                 "Cannot find valid hexes to unload units - will try again next turn"
             );
         }
+    }
+
+    /** A city that is unowned or another player's: entering it is an attack, not an unload. */
+    private boolean isOthersCity(Location l) {
+        City c = this.game.getBoard().getCity(l);
+        return c != null && c.getOwner() != this.owner;
     }
 
     public void removeCarried(Unit u) {
