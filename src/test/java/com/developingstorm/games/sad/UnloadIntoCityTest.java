@@ -32,6 +32,7 @@ public class UnloadIntoCityTest {
         robot.setBrain(new com.developingstorm.games.sad.brain.RobotBrain(robot));
         game = new Game(new Player[] {human, robot}, map, new MockSaDBoardContext());
         for (City c : game.getBoard().getCities()) {
+            if (c.getOwner() != null) continue; // not a starting city
             for (Location l : c.getLocation().getRing(1)) {
                 if (game.getBoard().onBoard(l) && game.getBoard().isWater(l) && game.unitsAtLocation(l).isEmpty()) {
                     city = c;

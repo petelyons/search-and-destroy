@@ -8,8 +8,10 @@ import java.util.List;
 import java.util.Set;
 
 /**
- * Generates a land/water map: separate continents of varied size in one connected ocean.
- * All randomness comes from {@link RandomUtil}, so a seed reproduces a map.
+ * Generates a land/water map: separate continents in one connected ocean, with no lakes.
+ * Continents come in the {@link ContinentClass} sizes on every map size, mixed in MedMap's
+ * proportions, so a bigger map has more continents rather than bigger ones. Land may reach the
+ * edges and corners. All randomness comes from {@link RandomUtil}, so a seed reproduces a map.
  */
 public final class MapGenerator {
 
@@ -17,9 +19,12 @@ public final class MapGenerator {
     static final double MIN_LAND = 0.30;
     static final double MAX_LAND = 0.40;
 
-    /** A map is accepted if its land share lands in this wider band (lake filling adds land). */
+    /** A map is accepted if its land share lands in this wider band. */
     private static final double ACCEPT_MIN_LAND = 0.28;
     private static final double ACCEPT_MAX_LAND = 0.42;
+
+    /** Give up adding continents after this many seeds in a row find no room. */
+    private static final int MAX_SEED_FAILURES = 30;
 
     private static final int WATER = 0;
     private static final int LAND = 1;
@@ -31,84 +36,67 @@ public final class MapGenerator {
         for (int attempt = 0; attempt < MAX_ATTEMPTS; attempt++) {
             map = attempt(size);
             double share = MapRegions.landShare(map);
-            if (MapRegions.landRegions(map).size() >= 2 && share >= ACCEPT_MIN_LAND && share <= ACCEPT_MAX_LAND) {
+            if (realContinents(map) >= 2 && share >= ACCEPT_MIN_LAND && share <= ACCEPT_MAX_LAND) {
                 return map;
             }
         }
         return map;
     }
 
+    private static long realContinents(HexBoardMap map) {
+        return MapRegions.landRegions(map).stream()
+            .filter(c -> c.size() >= ContinentClass.SMALL.min())
+            .count();
+    }
+
     private static HexBoardMap attempt(MapSize size) {
         int n = size.dimension();
         HexBoardMap map = new HexBoardMap(n, n);
-        int[][] data = map.getData();
-        int[][] owner = new int[n][n]; // continent id + 1, 0 for water
+        int[][] owner = new int[n][n]; // continent id, 0 for water
 
         double landTarget = MIN_LAND + (MAX_LAND - MIN_LAND) * RandomUtil.getInt(1001) / 1000.0;
         int targetCells = (int) Math.round(landTarget * n * n);
-        int continents = size.minContinents()
-            + RandomUtil.getInt(size.maxContinents() - size.minContinents() + 1);
 
-        // Seed each continent with a random weight so their sizes differ
-        List<List<Location>> frontiers = new ArrayList<>();
-        List<Integer> weights = new ArrayList<>();
+        // Add continents one at a time, each grown to a size drawn from its class, until the
+        // land target is met. The last ones are fitted to the land that is left.
+        ContinentClass.Bag bag = new ContinentClass.Bag();
         int land = 0;
-        for (int c = 0; c < continents; c++) {
+        int id = 0;
+        int failures = 0;
+        while (land < targetCells && failures < MAX_SEED_FAILURES) {
+            int room = targetCells - land;
+            ContinentClass cls = bag.next();
+            if (cls.min() > room) {
+                cls = ContinentClass.largestFitting(room);
+            }
+            int want = Math.min(cls.randomSize(), room);
             Location seed = randomSeed(map, owner);
             if (seed == null) {
-                break;
-            }
-            int id = frontiers.size() + 1;
-            setLand(data, owner, seed, id);
-            land++;
-            List<Location> frontier = new ArrayList<>(seed.getRing(1));
-            frontiers.add(frontier);
-            weights.add(1 + RandomUtil.getInt(10));
-        }
-
-        // Grow continents one hex at a time, picking a continent in proportion to its weight
-        while (land < targetCells && !frontiers.isEmpty()) {
-            int pick = weightedPick(weights);
-            List<Location> frontier = frontiers.get(pick);
-            int id = pick + 1;
-            Location next = null;
-            while (!frontier.isEmpty() && next == null) {
-                Location cand = frontier.remove(RandomUtil.getInt(frontier.size()));
-                if (canGrowInto(map, owner, cand, id)) {
-                    next = cand;
-                }
-            }
-            if (next == null) {
-                weights.set(pick, 0); // this continent is boxed in
-                if (weights.stream().allMatch(w -> w == 0)) {
-                    break;
-                }
+                failures++;
                 continue;
             }
-            setLand(data, owner, next, id);
-            land++;
-            frontier.addAll(next.getRing(1));
+            failures = 0;
+            land += grow(map, owner, seed, ++id, want);
         }
 
-        forceWaterEdges(map);
-        fillLakes(map);
+        fillLakes(map); // growth never encloses water; this is a safety net
         return map;
     }
 
-    /**
-     * Edge hexes are always water, so the ocean surrounds every continent.
-     * Pete isn't sure he likes this; drop this call (and the edge check in canGrowInto) to
-     * let land reach the edge. fillLakes keeps the one-ocean rule either way.
-     */
-    private static void forceWaterEdges(HexBoardMap map) {
-        int[][] data = map.getData();
-        for (int x = 0; x < map.getWidth(); x++) {
-            for (int y = 0; y < map.getHeight(); y++) {
-                if (MapRegions.isEdge(map, Location.get(x, y))) {
-                    data[x][y] = WATER;
-                }
+    /** Grow continent {@code id} from {@code seed} to {@code want} hexes, or until boxed in. Returns its size. */
+    private static int grow(HexBoardMap map, int[][] owner, Location seed, int id, int want) {
+        setLand(map, owner, seed, id);
+        int size = 1;
+        List<Location> frontier = new ArrayList<>(seed.getRing(1));
+        while (size < want && !frontier.isEmpty()) {
+            Location cand = frontier.remove(RandomUtil.getInt(frontier.size()));
+            if (canGrowInto(map, owner, cand, id)) {
+                setLand(map, owner, cand, id);
+                size++;
+                frontier.addAll(cand.getRing(1));
             }
         }
+        return size;
     }
 
     /** Turn every body of water except the largest into land, leaving one connected ocean. */
@@ -132,20 +120,20 @@ public final class MapGenerator {
 
     private static Location randomSeed(HexBoardMap map, int[][] owner) {
         for (int tries = 0; tries < 200; tries++) {
-            Location l = Location.get(
-                1 + RandomUtil.getInt(map.getWidth() - 2),
-                1 + RandomUtil.getInt(map.getHeight() - 2)
-            );
-            if (owner[l.x][l.y] == 0 && canGrowInto(map, owner, l, -1)) {
+            Location l = Location.get(RandomUtil.getInt(map.getWidth()), RandomUtil.getInt(map.getHeight()));
+            if (canGrowInto(map, owner, l, -1)) {
                 return l;
             }
         }
         return null;
     }
 
-    /** Water, off the edge, and not touching another continent (continents stay separate). */
+    /**
+     * Water, not touching another continent (continents stay at least one hex apart), and not
+     * cutting the ocean in two (so no lake ever forms).
+     */
     private static boolean canGrowInto(HexBoardMap map, int[][] owner, Location l, int id) {
-        if (owner[l.x][l.y] != 0 || MapRegions.isEdge(map, l)) {
+        if (owner[l.x][l.y] != 0) {
             return false;
         }
         for (Location n : l.getRing(1)) {
@@ -154,26 +142,38 @@ public final class MapGenerator {
                 return false;
             }
         }
-        return true;
+        return keepsOceanConnected(map, l);
     }
 
-    private static void setLand(int[][] data, int[][] owner, Location l, int id) {
-        data[l.x][l.y] = LAND;
-        owner[l.x][l.y] = id;
-    }
-
-    private static int weightedPick(List<Integer> weights) {
-        int total = 0;
-        for (int w : weights) {
-            total += w;
-        }
-        int r = RandomUtil.getInt(total);
-        for (int i = 0; i < weights.size(); i++) {
-            r -= weights.get(i);
-            if (r < 0) {
-                return i;
+    /**
+     * True when the water around {@code l} is one connected arc. Then any water route through
+     * {@code l} can go round it instead, so turning {@code l} to land cannot split the ocean.
+     */
+    static boolean keepsOceanConnected(HexBoardMap map, Location l) {
+        List<Location> water = new ArrayList<>();
+        for (Location n : l.getRing(1)) {
+            if (!MapRegions.isLand(map, n)) {
+                water.add(n);
             }
         }
-        return weights.size() - 1;
+        if (water.isEmpty()) {
+            return true;
+        }
+        List<Location> reached = new ArrayList<>();
+        reached.add(water.remove(0));
+        for (int i = 0; i < reached.size(); i++) {
+            Location cur = reached.get(i);
+            for (int j = water.size() - 1; j >= 0; j--) {
+                if (cur.distance(water.get(j)) == 1) {
+                    reached.add(water.remove(j));
+                }
+            }
+        }
+        return water.isEmpty();
+    }
+
+    private static void setLand(HexBoardMap map, int[][] owner, Location l, int id) {
+        map.getData()[l.x][l.y] = LAND;
+        owner[l.x][l.y] = id;
     }
 }

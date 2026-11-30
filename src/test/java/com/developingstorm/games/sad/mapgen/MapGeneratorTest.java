@@ -8,6 +8,7 @@ import com.developingstorm.util.RandomUtil;
 import java.io.StringReader;
 import java.io.StringWriter;
 import java.util.HashSet;
+import java.util.List;
 import java.util.Set;
 import org.junit.jupiter.api.Test;
 
@@ -40,18 +41,61 @@ public class MapGeneratorTest {
     }
 
     @Test
-    public void edgesAreWater() {
+    public void landCanReachTheEdge() {
+        int mapsWithEdgeLand = 0;
         for (MapSize size : MapSize.values()) {
-            for (long seed = 1; seed <= 30; seed++) {
+            for (long seed = 1; seed <= 10; seed++) {
                 HexBoardMap map = generate(size, seed);
-                for (int x = 0; x < map.getWidth(); x++) {
-                    for (int y = 0; y < map.getHeight(); y++) {
-                        if (MapRegions.isEdge(map, Location.get(x, y))) {
-                            assertEquals(0, map.getData(x, y), size + " seed " + seed + " at " + x + "," + y);
-                        }
+                boolean edgeLand = false;
+                for (int x = 0; x < map.getWidth() && !edgeLand; x++) {
+                    for (int y = 0; y < map.getHeight() && !edgeLand; y++) {
+                        Location l = Location.get(x, y);
+                        edgeLand = MapRegions.isEdge(map, l) && MapRegions.isLand(map, l);
                     }
                 }
+                if (edgeLand) mapsWithEdgeLand++;
             }
+        }
+        assertTrue(mapsWithEdgeLand >= 20, "maps with land on the edge: " + mapsWithEdgeLand + " of 40");
+    }
+
+    @Test
+    public void noContinentExceedsTheLargestClass() {
+        for (MapSize size : MapSize.values()) {
+            for (long seed = 1; seed <= 30; seed++) {
+                for (Set<Location> c : MapRegions.landRegions(generate(size, seed))) {
+                    assertTrue(c.size() <= ContinentClass.LARGE.max(), size + " seed " + seed + " continent of " + c.size());
+                }
+            }
+        }
+    }
+
+    @Test
+    public void mapsMixLargeMediumSmallAndIslets() {
+        for (MapSize size : List.of(MapSize.MEDIUM, MapSize.LARGE, MapSize.XLARGE)) {
+            for (long seed = 1; seed <= 20; seed++) {
+                List<Integer> sizes = MapRegions.landRegions(generate(size, seed)).stream().map(Set::size).toList();
+                String what = size + " seed " + seed + " " + sizes;
+                assertTrue(sizes.stream().anyMatch(s -> s >= ContinentClass.LARGE.min()), "no large: " + what);
+                assertTrue(sizes.stream().anyMatch(s -> s >= ContinentClass.MEDIUM.min() && s <= ContinentClass.MEDIUM.max()), "no medium: " + what);
+                assertTrue(sizes.stream().anyMatch(s -> s >= ContinentClass.SMALL.min() && s <= ContinentClass.SMALL.max()), "no small: " + what);
+                assertTrue(sizes.stream().anyMatch(s -> s <= ContinentClass.ISLET.max()), "no islet: " + what);
+            }
+        }
+    }
+
+    @Test
+    public void largerMapsHaveMoreContinents() {
+        double previous = 0;
+        for (MapSize size : MapSize.values()) {
+            double total = 0;
+            for (long seed = 1; seed <= 10; seed++) {
+                total += MapRegions.landRegions(generate(size, seed)).stream()
+                    .filter(c -> c.size() >= ContinentClass.SMALL.min()).count();
+            }
+            double mean = total / 10;
+            assertTrue(mean > previous * 1.5, size + " averages " + mean + " continents after " + previous);
+            previous = mean;
         }
     }
 
@@ -69,7 +113,9 @@ public class MapGeneratorTest {
     public void atLeastTwoContinents() {
         for (MapSize size : MapSize.values()) {
             for (long seed = 1; seed <= 30; seed++) {
-                assertTrue(MapRegions.landRegions(generate(size, seed)).size() >= 2, size + " seed " + seed);
+                long real = MapRegions.landRegions(generate(size, seed)).stream()
+                    .filter(c -> c.size() >= ContinentClass.SMALL.min()).count();
+                assertTrue(real >= 2, size + " seed " + seed);
             }
         }
     }

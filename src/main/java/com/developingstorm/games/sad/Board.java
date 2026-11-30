@@ -71,7 +71,7 @@ public class Board extends HexBoard {
     }
 
     public synchronized void init() {
-        sprinkleCities((this.map.getHeight() + this.map.getWidth()) / 2);
+        sprinkleCities(CityPlacer.cityCount(this.map));
 
         // this must follow the sprinkling of the cities
         for (Continent cont : this.continents) {

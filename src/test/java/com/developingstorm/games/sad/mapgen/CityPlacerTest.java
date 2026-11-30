@@ -23,7 +23,7 @@ public class CityPlacerTest {
     }
 
     private static int target(HexBoardMap m) {
-        return (m.getWidth() + m.getHeight()) / 2;
+        return CityPlacer.cityCount(m);
     }
 
     private static void assertSpaced(List<Location> cities, String what) {
@@ -46,21 +46,44 @@ public class CityPlacerTest {
     }
 
     @Test
-    public void continentsGetCoastalAndInland() {
+    public void portsAreFortyFivePercentOnEverySize() {
+        for (MapSize size : MapSize.values()) {
+            for (long seed = 1; seed <= 30; seed++) {
+                HexBoardMap m = map(size, seed);
+                List<Location> cities = CityPlacer.place(m, target(m));
+                long ports = cities.stream().filter(l -> MapRegions.isCoastal(m, l)).count();
+                long want = Math.round(CityPlacer.PORT_SHARE * cities.size());
+                assertTrue(Math.abs(ports - want) <= 1,
+                    size + " seed " + seed + ": " + ports + " ports of " + cities.size() + ", want " + want);
+            }
+        }
+    }
+
+    @Test
+    public void everyContinentWithACityHasAPort() {
         for (MapSize size : MapSize.values()) {
             for (long seed = 1; seed <= 30; seed++) {
                 HexBoardMap m = map(size, seed);
                 List<Location> cities = CityPlacer.place(m, target(m));
                 for (Set<Location> continent : MapRegions.landRegions(m)) {
-                    boolean hasInlandHex = continent.stream().anyMatch(l -> !MapRegions.isCoastal(m, l));
                     List<Location> here = cities.stream().filter(continent::contains).toList();
-                    if (!hasInlandHex || here.size() < 2) {
-                        continue;
+                    if (!here.isEmpty()) {
+                        assertTrue(here.stream().anyMatch(l -> MapRegions.isCoastal(m, l)), size + " seed " + seed + " continent without a port");
                     }
-                    assertTrue(here.stream().anyMatch(l -> MapRegions.isCoastal(m, l)), size + " seed " + seed + " no coastal city");
-                    assertTrue(here.stream().anyMatch(l -> !MapRegions.isCoastal(m, l)), size + " seed " + seed + " no inland city");
                 }
             }
+        }
+    }
+
+    @Test
+    public void cityCountFollowsLandArea() {
+        RandomUtil.setSeed(3);
+        HexBoardMap med = HexBoardMap.loadMapAsResource(this, "MedMap.sdm");
+        assertEquals(50, CityPlacer.cityCount(med), 1, "MedMap keeps about its 50 cities");
+        for (MapSize size : MapSize.values()) {
+            HexBoardMap m = map(size, 5);
+            double land = MapRegions.landShare(m) * m.getWidth() * m.getHeight();
+            assertEquals(Math.round(land / CityPlacer.LAND_PER_CITY), CityPlacer.cityCount(m), size.toString());
         }
     }
 

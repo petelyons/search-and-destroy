@@ -10,8 +10,8 @@ import java.util.Set;
 
 /**
  * Chooses city locations on any map. Cities are never closer than {@link #MIN_SPACING};
- * continents get cities in proportion to their area, and a continent with inland ground and
- * room for two or more gets both a coastal and an inland city.
+ * continents get cities in proportion to their area, each continent's first city is a port,
+ * and {@link #PORT_SHARE} of all cities are ports on every map size.
  */
 public final class CityPlacer {
 
@@ -20,7 +20,26 @@ public final class CityPlacer {
     /** Continents smaller than this (in hexes) get no city. */
     public static final int MIN_CONTINENT_FOR_CITY = 4;
 
+    /** Land hexes per city: MedMap's density (about 900 land hexes, 50 cities) on every map. */
+    public static final double LAND_PER_CITY = 18;
+
+    /** Share of cities that are ports (on the coast). */
+    public static final double PORT_SHARE = 0.45;
+
     private CityPlacer() {}
+
+    /** How many cities a map gets: one per {@link #LAND_PER_CITY} land hexes. */
+    public static int cityCount(HexBoardMap map) {
+        int land = 0;
+        for (int x = 0; x < map.getWidth(); x++) {
+            for (int y = 0; y < map.getHeight(); y++) {
+                if (map.getData(x, y) > 0) {
+                    land++;
+                }
+            }
+        }
+        return (int) Math.round(land / LAND_PER_CITY);
+    }
 
     public static List<Location> place(HexBoardMap map, int target) {
         List<List<Location>> continents = new ArrayList<>();
@@ -33,43 +52,66 @@ public final class CityPlacer {
         }
         continents.sort(Comparator.comparingInt((List<Location> c) -> c.size()).reversed());
 
-        List<Location> placed = new ArrayList<>();
+        Placement p = new Placement();
         List<Continent> all = new ArrayList<>();
         for (List<Location> hexes : continents) {
             all.add(new Continent(map, hexes));
         }
         int[] quotas = quotas(continents, target);
-        for (int i = 0; i < all.size(); i++) {
-            while (all.get(i).cities < quotas[i] && all.get(i).placeOne(placed)) {
-                // keep placing up to quota
-            }
-        }
 
-        // Quota a crowded continent couldn't use goes to any continent with room left
-        for (Continent c : all) {
-            while (placed.size() < target && c.placeOne(placed)) {
-                // keep filling
+        // Every continent's first city is a port
+        for (int i = 0; i < all.size(); i++) {
+            if (quotas[i] > 0) {
+                all.get(i).placeFirst(p);
             }
         }
-        return placed;
+        // Then round-robin up to each quota, so ports and inland cities spread evenly
+        boolean progress = true;
+        while (progress) {
+            progress = false;
+            for (int i = 0; i < all.size(); i++) {
+                if (all.get(i).cities < quotas[i] && all.get(i).placeNext(p)) {
+                    progress = true;
+                }
+            }
+        }
+        // Quota a crowded continent couldn't use goes to any continent with room left
+        progress = true;
+        while (progress && p.placed.size() < target) {
+            progress = false;
+            for (Continent c : all) {
+                if (p.placed.size() < target && c.placeNext(p)) {
+                    progress = true;
+                }
+            }
+        }
+        return p.placed;
+    }
+
+    /** The cities placed so far and how many of them are ports. */
+    private static final class Placement {
+        final List<Location> placed = new ArrayList<>();
+        int ports;
+
+        /** Whether the next city should be a port to keep the share at {@link #PORT_SHARE}. */
+        boolean wantPort() {
+            return this.ports < Math.round(PORT_SHARE * (this.placed.size() + 1));
+        }
     }
 
     /** One continent's hexes, split coastal/inland, and the cities placed on it so far. */
     private static final class Continent {
-        final List<Location> hexes;
         final List<Location> coastal = new ArrayList<>();
         final List<Location> inland = new ArrayList<>();
         int cities;
-        int coastalCities;
 
         Continent(HexBoardMap map, List<Location> hexes) {
-            this.hexes = hexes;
             for (Location l : hexes) {
                 (MapRegions.isCoastal(map, l) ? coastal : inland).add(l);
             }
         }
 
-        /** Coastal hexes that still leave some inland hex far enough away for a second city. */
+        /** Coastal hexes that still leave some inland hex far enough away for another city. */
         List<Location> coastalLeavingInlandRoom() {
             List<Location> room = new ArrayList<>();
             for (Location c : coastal) {
@@ -83,32 +125,39 @@ public final class CityPlacer {
             return room;
         }
 
-        /**
-         * Place one city, choosing the kind the continent still lacks: its first city is
-         * coastal, its second inland when it has inland ground. Returns false if nothing fits.
-         */
-        boolean placeOne(List<Location> placed) {
-            boolean ok;
-            if (coastalCities == 0 && (tryPlace(coastalLeavingInlandRoom(), placed) == 1 || tryPlace(coastal, placed) == 1)) {
-                coastalCities++;
-                ok = true;
-            } else if (cities - coastalCities == 0 && cities > 0 && tryPlace(inland, placed) == 1) {
-                ok = true;
-            } else {
-                int before = placed.size();
-                ok = tryPlace(hexes, placed) == 1;
-                if (ok && coastal.contains(placed.get(before))) {
-                    coastalCities++;
-                }
-            }
-            if (ok) {
+        /** The first city: a port, leaving inland room if it can. */
+        boolean placeFirst(Placement p) {
+            if (tryPlace(coastalLeavingInlandRoom(), p.placed) || tryPlace(coastal, p.placed)) {
+                p.ports++;
                 cities++;
+                return true;
             }
-            return ok;
+            return placeNext(p);
+        }
+
+        /** One more city, a port or inland as the overall share needs, else whichever fits. */
+        boolean placeNext(Placement p) {
+            boolean port = p.wantPort();
+            boolean placedPort;
+            if (tryPlace(port ? coastal : inland, p.placed)) {
+                placedPort = port;
+            } else if (tryPlace(port ? inland : coastal, p.placed)) {
+                placedPort = !port;
+            } else {
+                return false;
+            }
+            if (placedPort) {
+                p.ports++;
+            }
+            cities++;
+            return true;
         }
     }
 
-    /** Share the target across continents by area; every continent gets at least one while there are enough. */
+    /**
+     * Share the target across continents by area. Every real continent gets at least one while
+     * there are enough; an islet only gets what its area earns (its city would always be a port).
+     */
     private static int[] quotas(List<List<Location>> continents, int target) {
         int[] quotas = new int[continents.size()];
         int total = 0;
@@ -117,7 +166,8 @@ public final class CityPlacer {
         }
         int assigned = 0;
         for (int i = 0; i < continents.size(); i++) {
-            quotas[i] = Math.max(1, (int) Math.round((double) target * continents.get(i).size() / total));
+            int floor = continents.get(i).size() >= ContinentClass.SMALL.min() ? 1 : 0;
+            quotas[i] = Math.max(floor, (int) Math.round((double) target * continents.get(i).size() / total));
             assigned += quotas[i];
         }
         // Trim from the largest continents first, then from the smallest, until on target
@@ -136,8 +186,8 @@ public final class CityPlacer {
         return quotas;
     }
 
-    /** Place one city at a random hex from {@code candidates} that keeps the spacing. Returns 1 if placed. */
-    private static int tryPlace(List<Location> candidates, List<Location> placed) {
+    /** Place one city at a random hex from {@code candidates} that keeps the spacing. */
+    private static boolean tryPlace(List<Location> candidates, List<Location> placed) {
         List<Location> shuffled = new ArrayList<>(candidates);
         for (int i = shuffled.size() - 1; i > 0; i--) {
             int j = RandomUtil.getInt(i + 1);
@@ -148,10 +198,10 @@ public final class CityPlacer {
         for (Location l : shuffled) {
             if (spaced(l, placed)) {
                 placed.add(l);
-                return 1;
+                return true;
             }
         }
-        return 0;
+        return false;
     }
 
     private static boolean spaced(Location l, List<Location> placed) {

@@ -20,8 +20,9 @@ A hex-grid, turn-based strategy game. Players start with one city and one infant
 ### Generated maps
 
 - New Game generates a fresh map (`mapgen.MapGenerator.generate(MapSize)`): Small 25×25, Medium 50×50 (default), Large 75×75, X-Large 100×100. At launch a splash screen (`fx.SplashScreen`) offers New Game (the same dialog as File > New: players and map size) or Load Saved Game; no map is generated until one is chosen
-- Separate continents of varied size and count; edge hexes are always water (`forceWaterEdges`, the one place to change that); all water is one connected ocean with no lakes
-- Cities are placed by `mapgen.CityPlacer` on every map: at least 3 hexes apart, shared by continent area, and continents with inland ground get both a coastal and an inland city
+- Continents come in fixed size classes (`mapgen.ContinentClass`, taken from MedMap): Large 110–140, Medium 60–100, Small 25–45 hexes, plus islets of 1–6, drawn in MedMap's mix (4:3:5, plus 3 islets). The classes are the same on every map size, so bigger maps get more continents, not bigger ones; land is 30–40% of the map
+- Land may touch edges and corners. Continents stay at least one water hex apart, and all water is one connected ocean with no lakes (growth never takes a hex that would split the ocean)
+- Cities are placed by `mapgen.CityPlacer` on every map: one per 18 land hexes (MedMap's density), at least 3 hexes apart, shared by continent area. Every continent of 25+ hexes gets at least one city and its first city is a port; 45% of all cities are ports on every map size
 - All randomness goes through `RandomUtil`, so a seed reproduces a map
 - The hand-made maps (`MedMap.sdm`, `BorderLand.sdm`, `SampleMap.sdm`) are kept for the headless AI tools (`AITestCLI`) and tests
 
