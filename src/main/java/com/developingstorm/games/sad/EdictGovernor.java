@@ -164,6 +164,9 @@ public class EdictGovernor {
     }
 
     public void clearAirPatrol() {
+        if (this.airPatrol != null) {
+            this.airPatrol.release();
+        }
         airPatrol = null;
     }
 

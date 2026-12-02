@@ -659,6 +659,22 @@ public class MapCanvas extends StackPane {
         return PlayerColors.of(playerId);
     }
 
+    /** A small looping arrow centred on (x, y): three quarters of a circle with an arrowhead. */
+    private void drawPatrolMarker(double x, double y, Color colour) {
+        double r = 4;
+        gc.setFill(Color.rgb(0, 0, 0, 0.6));
+        gc.fillOval(x - r - 2, y - r - 2, 2 * r + 4, 2 * r + 4);
+        gc.setStroke(colour);
+        gc.setLineWidth(1.5);
+        gc.strokeArc(x - r, y - r, 2 * r, 2 * r, 90, 270, javafx.scene.shape.ArcType.OPEN);
+        // Arrowhead at the arc's open end (the top of the circle), pointing right
+        gc.setFill(colour);
+        gc.fillPolygon(
+            new double[] { x + 3, x - 1, x - 1 },
+            new double[] { y - r, y - r - 3, y - r + 3 },
+            3);
+    }
+
     private void drawStackBadge(Location loc, int count) {
         double[] center = getHexCenter(loc);
         String text = String.valueOf(count);
@@ -915,6 +931,13 @@ public class MapCanvas extends StackPane {
 
         // Selection is now handled by animated selection sprite
         // (no static drawing here)
+
+        // Patrol marker, top-left: a looping arrow, cyan while patrolling, amber when stopped to report
+        boolean patrolling = unit.getOrder() != null && unit.getOrder().getType() == OrderType.PATROL;
+        if (patrolling || unit.getSuspendedPatrol() != null) {
+            drawPatrolMarker(center[0] - bgSize / 2 + 6, center[1] - bgSize / 2 + 6,
+                patrolling ? Color.CYAN : Color.ORANGE);
+        }
 
         // Fleet overlay — gold star for flagship, white pennant for other members.
         Fleet fleet = unit.getFleet();

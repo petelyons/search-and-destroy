@@ -1,6 +1,7 @@
 package com.developingstorm.games.sad.orders;
 
 import com.developingstorm.games.hexboard.Location;
+import com.developingstorm.games.sad.AirRange;
 import com.developingstorm.games.sad.City;
 import com.developingstorm.games.sad.Game;
 import com.developingstorm.games.sad.Order;
@@ -41,6 +42,8 @@ public class Patrol extends Order {
     private boolean reverseDirection; // For linear mode
     private Move currentMove;
     private Unit pendingSighting;
+    /** The city whose Air Patrol assigned this route, or null for a route the player drew. */
+    private City homeCity;
 
     /**
      * Creates a new patrol order
@@ -128,14 +131,30 @@ public class Patrol extends Order {
             return new OrderResponse(ResponseCode.TURN_COMPLETE, this, null);
         }
 
-        // A plane that can no longer finish the route goes home to refuel, then carries on
-        if (this.unit.getTravel() == Travel.AIR && this.unit.life().mustLand() && !this.unit.hasLanded()) {
-            this.currentMove = null;
-            OrderResponse home = this.unit.newHeadHomeOrder().execute();
-            if (home.getCode() == ResponseCode.DIED) {
-                return new OrderResponse(ResponseCode.DIED, this, null);
+        if (this.unit.getTravel() == Travel.AIR) {
+            // The city that sent this patrol was lost: give up the route and land somewhere
+            if (this.homeCity != null && this.homeCity.getOwner() != this.unit.getOwner()) {
+                this.unit.assignOrder(this.unit.newHeadHomeOrder());
+                return this.unit.getOrder().execute();
             }
-            return new OrderResponse(ResponseCode.TURN_COMPLETE, this, null);
+            // Fly a leg only if a friendly city is still in reach from its far end; otherwise
+            // go home to refuel, then carry on
+            Location target = this.currentMove != null ? getCurrentWaypoint() : nextLegTarget();
+            if (target != null && !canFlyLeg(target)) {
+                this.currentMove = null;
+                if (this.unit.hasLanded()) {
+                    if (this.unit.life().getFuel() < this.unit.life().getMaxFuel()) {
+                        return new OrderResponse(ResponseCode.TURN_COMPLETE, this, null); // refuels next turn
+                    }
+                    Log.warn(this.unit, "Patrol leg to " + target + " is out of range even on a full tank");
+                    return new OrderResponse(ResponseCode.CANCEL_ORDER, this, null);
+                }
+                OrderResponse home = this.unit.newHeadHomeOrder().execute();
+                if (home.getCode() == ResponseCode.DIED) {
+                    return new OrderResponse(ResponseCode.DIED, this, null);
+                }
+                return new OrderResponse(ResponseCode.TURN_COMPLETE, this, null);
+            }
         }
 
         // If we have a current move in progress, continue it
@@ -151,8 +170,8 @@ public class Patrol extends Order {
                 advanceWaypoint();
                 this.currentMove = null;
 
-                // If we have moves left, continue patrol
-                if (this.unit.life().movesLeft() > 0 && !this.unit.isDead()) {
+                // If we have moves left, continue patrol (landing in a city ends the turn)
+                if (code == ResponseCode.ORDER_COMPLETE && this.unit.life().movesLeft() > 0 && !this.unit.isDead()) {
                     return executeInternal();
                 } else {
                     return new OrderResponse(
@@ -193,17 +212,11 @@ public class Patrol extends Order {
         }
 
         // Start a new move to the next waypoint
-        Location targetWaypoint = getCurrentWaypoint();
+        Location targetWaypoint = nextLegTarget();
 
         if (targetWaypoint == null) {
             Log.error(this.unit, "No valid waypoint for patrol");
             return new OrderResponse(ResponseCode.CANCEL_ORDER, this, null);
-        }
-
-        // If already at the waypoint, advance to next
-        if (this.unit.getLocation().equals(targetWaypoint)) {
-            advanceWaypoint();
-            targetWaypoint = getCurrentWaypoint();
         }
 
         Log.debug(
@@ -223,6 +236,45 @@ public class Patrol extends Order {
             });
         }
         return executeInternal();
+    }
+
+    /** The waypoint the next leg flies to, skipping any the unit is already on. */
+    private Location nextLegTarget() {
+        Location target = getCurrentWaypoint();
+        for (int i = 0; target != null && target.equals(this.unit.getLocation()) && i < this.waypoints.size(); i++) {
+            advanceWaypoint();
+            target = getCurrentWaypoint();
+        }
+        return target;
+    }
+
+    /** Enough fuel to fly to {@code target} and from there reach a friendly city. */
+    private boolean canFlyLeg(Location target) {
+        int land = landingCost(target);
+        if (land < 0) {
+            return false;
+        }
+        return AirRange.fuelCost(this.game, this.unit.getLocation(), target) + land < this.unit.life().getFuel();
+    }
+
+    /** Fuel from {@code from} to the nearest friendly city, or -1 if there is none. */
+    private int landingCost(Location from) {
+        int best = -1;
+        for (City c : this.unit.getOwner().getCities()) {
+            int cost = AirRange.fuelCost(this.game, from, c.getLocation());
+            if (best < 0 || cost < best) {
+                best = cost;
+            }
+        }
+        return best;
+    }
+
+    public City getHomeCity() {
+        return this.homeCity;
+    }
+
+    public void setHomeCity(City city) {
+        this.homeCity = city;
     }
 
     /**

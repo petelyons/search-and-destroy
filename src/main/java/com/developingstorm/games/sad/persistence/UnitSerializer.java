@@ -152,6 +152,9 @@ public class UnitSerializer {
                     patrol.getCurrentWaypointIndex()
                 );
                 orderData.put("reverseDirection", patrol.isReverseDirection());
+                if (patrol.getHomeCity() != null) {
+                    orderData.put("homeCity", patrol.getHomeCity().toJsonLink());
+                }
             }
 
             if (order instanceof com.developingstorm.games.sad.orders.Attack) {

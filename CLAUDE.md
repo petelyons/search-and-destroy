@@ -134,6 +134,7 @@ A transport has three states: **loading**, **unloading**, and **normal**.
 
 - Cities produce one unit type at a time, taking `Type.getCost()` turns
 - Cities have **edicts** (standing orders): auto-route units, air patrol, auto-sentry
+- **Air Patrol** (`edicts.AirPatrol`): keeps up to 2 of the city's idle fighters/bombers on patrol loops (city → two waypoints → city) planned by `AirPatrolRoute`: waypoints over water, the loop fits one tank, the second loop keeps away from the first. Planes out on the loop or stopped to report count toward the 2 (the `Patrol` remembers its `homeCity`). Unchecking it sends the planes home (sentry if already in the city)
 - Cities repair (+1 hit) and refuel units that enter them
 - `bombCity()` resets production progress
 
@@ -209,6 +210,9 @@ mvn clean test       # Build + run all tests (42 tests)
 ```
 ### Patrols
 - `Patrol` is a type of order that instructs a unit to move between a set of waypoints. If the waypoints complete a loop, the unit should continue patrolling indefinitely.  If the waypoints do not complete a loop, the unit should reverse direction when reaching the end.
+- An aircraft keeps its patrol when it lands in its own city (other orders end there); landing ends its turn and it refuels.
+- An aircraft starts or continues a leg only if its fuel covers the leg plus the trip from the waypoint to the nearest friendly city; otherwise it heads home and resumes after refuelling. A leg out of range on a full tank cancels the patrol.
+- The map marks every unit on a patrol with a looping arrow at the top left: cyan while patrolling, amber when stopped to report.
 
 ### Escorts
 - `Escort` is a type of order that instructs a unit to follow another unit. The escorting unit should move towards the escorted unit and maintain a specified distance.

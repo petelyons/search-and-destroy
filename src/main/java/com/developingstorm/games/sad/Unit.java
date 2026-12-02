@@ -460,7 +460,12 @@ public abstract class Unit {
                         "Fighter put to sleep in city producing carrier"
                     );
                 }
-                this.turn.clearOrderAndCompleteTurn();
+                // A patrol carries on from here after refuelling; any other order is done
+                if (this.order != null && this.order.getType() == OrderType.PATROL && !this.life.isSleeping()) {
+                    this.turn.completeTurn();
+                } else {
+                    this.turn.clearOrderAndCompleteTurn();
+                }
             }
         }
 

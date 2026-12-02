@@ -840,6 +840,10 @@ public class GameStateSerializer {
                         );
 
                         Patrol patrol = new Patrol(game, unit, waypoints, mode);
+                        String homeCity = orderData.getString("homeCity");
+                        if (homeCity != null) {
+                            patrol.setHomeCity(game.getCity(homeCity));
+                        }
 
                         // Restore patrol state using reflection
                         try {
