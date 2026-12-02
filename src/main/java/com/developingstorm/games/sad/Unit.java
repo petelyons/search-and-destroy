@@ -929,6 +929,21 @@ public abstract class Unit {
         order = null;
     }
 
+    /**
+     * Drop every order (a suspended patrol and unloading too) and wake the unit, so it waits
+     * for new orders. A fleet member stays in its fleet: leaving is its own command.
+     */
+    public void clearAndWake() {
+        if (this.order != null && this.order.getType() != OrderType.FLEET_MEMBER) {
+            this.order = null;
+        }
+        this.suspendedPatrol = null;
+        this.wokenFromSentry = false;
+        cancelUnloading();
+        this.life.wake();
+        this.turn.updateOrderState();
+    }
+
     public void orderSentry() {
         assignOrder(newSentryOrder());
     }

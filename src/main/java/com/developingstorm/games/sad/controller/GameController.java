@@ -55,6 +55,14 @@ public interface GameController {
     void resumePatrol(Unit unit);
 
     /**
+     * Wake a unit and drop its orders (the unit menu's Clear), then resume the game so it
+     * asks for new ones.
+     *
+     * @param unit The unit to clear
+     */
+    void clearOrders(Unit unit);
+
+    /**
      * Explicitly pause the game.
      * This is different from waiting for orders - it's a user-initiated pause.
      */

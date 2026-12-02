@@ -1206,7 +1206,7 @@ public class MapCanvas extends StackPane {
         // Clear
         MenuItem clearItem = new MenuItem("Clear");
         clearItem.setOnAction(e -> {
-            controller.selectUnit(null);
+            controller.clearOrders(unit);
             refresh();
         });
         menu.getItems().add(clearItem);
