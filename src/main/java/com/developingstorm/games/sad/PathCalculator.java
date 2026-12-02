@@ -55,6 +55,21 @@ class PathCalculator {
         boolean checkBlocked,
         boolean canExplore
     ) {
+        return calcTravelPath(game, board, player, from, to, travel, checkBlocked, canExplore, Integer.MAX_VALUE);
+    }
+
+    /** As above, but only units within {@code unitBlockRadius} hexes of {@code from} block the way. */
+    static Path calcTravelPath(
+        Game game,
+        Board board,
+        Player player,
+        Location from,
+        Location to,
+        Travel travel,
+        boolean checkBlocked,
+        boolean canExplore,
+        int unitBlockRadius
+    ) {
         MapState.start(
             game,
             board,
@@ -65,6 +80,7 @@ class PathCalculator {
             canExplore,
             from // Pass starting location so MapState can allow starting from blocked hex
         );
+        MapState.setUnitBlockRadius(unitBlockRadius);
 
         MapState start = MapState.getUntested(from);
         MapState goal = MapState.getTerrainTested(to);

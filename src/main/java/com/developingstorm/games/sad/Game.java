@@ -208,6 +208,18 @@ public class Game implements UnitLens, LocationLens {
         );
     }
 
+    /** A travel path where only units within {@code unitBlockRadius} hexes of {@code from} block the way. */
+    public Path calcTravelPath(
+        Player player,
+        Location from,
+        Location to,
+        Travel travel,
+        int unitBlockRadius
+    ) {
+        return PathCalculator.calcTravelPath(
+            this, this.board, player, from, to, travel, true, true, unitBlockRadius);
+    }
+
     public boolean isPaused() {
         return paused;
     }

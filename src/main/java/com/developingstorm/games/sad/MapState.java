@@ -20,6 +20,8 @@ public class MapState implements AStarState {
     static boolean checkedBlocked;
     static boolean canExplore;
     static Location startLocation; // Track starting location to allow pathfinding from blocked hex
+    /** Units farther than this from the start don't block: they will likely have moved by then. */
+    static int unitBlockRadius = Integer.MAX_VALUE;
 
     public static void start(
         Game game,
@@ -52,6 +54,12 @@ public class MapState implements AStarState {
         MapState.checkedBlocked = checkBlocked;
         MapState.canExplore = canExplore;
         MapState.startLocation = from;
+        MapState.unitBlockRadius = Integer.MAX_VALUE;
+    }
+
+    /** Only units within {@code radius} hexes of the start block the path (call after start). */
+    static void setUnitBlockRadius(int radius) {
+        MapState.unitBlockRadius = radius;
     }
 
     /*
@@ -178,11 +186,11 @@ public class MapState implements AStarState {
                 if (goal != null && loc.equals(goal)) {
                     return false;
                 }
-                // FIX: Air units can fly over/through enemy cities (not just to them)
-                if (travel == Travel.AIR) {
-                    return false; // Air units can pass through enemy cities
-                }
-                return true; // Sea units still blocked by enemy cities (except goal)
+                // Entering a city that isn't ours is an attack (or refused), so no one paths through
+                return true;
+            }
+            if (startLocation != null && loc.distance(startLocation) > unitBlockRadius) {
+                return false;
             }
             List<Unit> list = game.unitsAtLocation(loc);
             if (!(list == null || list.isEmpty())) {

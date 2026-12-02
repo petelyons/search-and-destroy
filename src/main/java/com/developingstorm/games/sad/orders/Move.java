@@ -127,6 +127,12 @@ public class Move extends Order {
         if (this.unit.getLocation().distance(this.loc) > 1) {
             if (lastPath == null) {
                 lastPath = this.unit.getPath(this.loc);
+                if ((lastPath == null || this.lastPath.isEmpty()) && this.unit.turn().pathBlockedOnlyByUnits(this.loc)) {
+                    // Units are in the way; wait for them to move and look again next turn
+                    Log.info(this.unit, "Move: way to " + this.loc + " blocked by units, waiting");
+                    this.lastPath = null;
+                    return new OrderResponse(ResponseCode.TURN_COMPLETE, this, null);
+                }
                 if (lastPath == null || this.lastPath.isEmpty()) {
                     // Log specific reason for path failure
                     if (MapState.isBlocked(this.loc)) {
@@ -217,6 +223,11 @@ public class Move extends Order {
                     int finalMove = this.unit.getLocation().distance(this.loc);
                     if (finalMove == 1) {
                         dest = loc;
+                    } else if (this.unit.turn().pathBlockedOnlyByUnits(this.loc)) {
+                        // Units are in the way; wait for them to move and look again next turn
+                        Log.info(this.unit, "Move: way to " + this.loc + " blocked by units, waiting");
+                        this.lastPath = null;
+                        return new OrderResponse(ResponseCode.TURN_COMPLETE, this, null);
                     } else {
                         Log.error(
                             this.unit,

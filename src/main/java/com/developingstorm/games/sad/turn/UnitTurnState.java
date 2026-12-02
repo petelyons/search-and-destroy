@@ -182,6 +182,11 @@ public class UnitTurnState {
         return this.pathFinder.getPath();
     }
 
+    /** No way to {@code dest} now, but there will be once the units in the way move. */
+    public boolean pathBlockedOnlyByUnits(Location dest) {
+        return new PathFinder(this.unit, dest).blockedOnlyByUnits();
+    }
+
     public void addObstruction(Location dest) {
         if (this.pathFinder != null) {
             this.pathFinder.addObstruction(dest);
