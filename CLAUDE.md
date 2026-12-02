@@ -78,7 +78,7 @@ Use `Game.canPlaceUnit(unit, location)` for all stacking checks.
 - Air range (`AirRange.reach`): each hex burns one fuel except a step into a city. The drag arrow is amber past half the fuel left (unless landing in an own city) and red where the plane would crash; a red drag is refused. City air paths and group moves skip planes that can't reach.
 - Moving into your own city ends your turn and triggers repair (+1 hit) and refuel
 - Paths never pass through a city that isn't the mover's own (entering one is an attack or refused); such a city can only be the destination
-- Units block a path only within the mover's reach this turn (`PathFinder`: dist + 1 hexes); farther ones are ignored since they'll likely have moved. If only units stand in the way, `Move` waits a turn and looks again instead of cancelling
+- Units block a path only within the mover's reach this turn (`PathFinder`: moves left + 1 hexes); farther ones are ignored since they'll likely have moved, so an order to a spot hemmed in far away is kept. If units within reach leave no way through, the move is cancelled and the unit keeps its remaining moves for the player
 - A unit's moves reset each turn via `Life.resetForTurn()`
 
 ## Transport Loading and Unloading

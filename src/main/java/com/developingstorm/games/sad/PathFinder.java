@@ -34,23 +34,14 @@ public class PathFinder {
             return null;
         }
 
-        // Units block the path only near the start, where the mover will meet them this turn;
-        // farther ones will likely have moved by the time it gets there
+        // Units block the path only within this turn's move (plus the hex beyond); farther ones
+        // will likely have moved by the time the mover gets there. If units within reach leave
+        // no way through, the move is cancelled and the player gets the remaining moves.
         return this.game.calcTravelPath(this.unit.getOwner(), start, this.dest, travel, nearRadius());
     }
 
     private int nearRadius() {
-        return this.unit.getType().getDist() + 1;
-    }
-
-    /**
-     * True when there is no way to the destination now, but there would be if no units were in
-     * the way: the mover should wait for them to move rather than give up.
-     */
-    public boolean blockedOnlyByUnits() {
-        Location start = this.unit.getLocation();
-        Path p = this.game.calcTravelPath(this.unit.getOwner(), start, this.dest, this.unit.getTravel(), 0);
-        return p != null && p.isOnPath(start); // a failed search returns a path of just the destination
+        return Math.max(this.unit.life().movesLeft(), 1) + 1;
     }
 
     private boolean knownInvalidSeaDest(Location to) {

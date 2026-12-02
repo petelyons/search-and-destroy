@@ -17,8 +17,8 @@ import org.junit.jupiter.api.Test;
 /**
  * Moves are planned around hexes a unit can't enter (a plane can't fly through a city that isn't
  * its own), and units in the way only matter when the mover is about to reach them: an order to
- * a hex hemmed in by other units many turns away is kept, and the mover waits rather than giving
- * up when they are still in the way close up.
+ * a hex hemmed in by other units many turns away is kept; units in the way within this turn's
+ * move clear the order, leaving the player the unit's remaining moves.
  */
 public class MovePathingTest {
 
@@ -157,7 +157,7 @@ public class MovePathingTest {
     }
 
     @Test
-    public void unitWaitsWhenItsWayIsStillBlockedCloseUp() {
+    public void blockedWithinThisTurnsMoveClearsTheOrderAndKeepsTheMoves() {
         Location d = hemmedInSpot();
         hemIn(d);
         Location start = null;
@@ -173,8 +173,9 @@ public class MovePathingTest {
         armor.orderMove(d);
         armor.turn().attemptTurn();
 
-        assertTrue(refusals.isEmpty(), "refused");
         assertEquals(start, armor.getLocation());
-        assertEquals(OrderType.MOVE, armor.getOrder().getType(), "keeps the order for when the way clears");
+        assertNull(armor.getOrder(), "order cleared");
+        assertEquals(Type.ARMOR.getDist(), armor.life().movesLeft(), "moves kept for the player");
+        assertFalse(armor.turn().isDone(), "waits for orders");
     }
 }
