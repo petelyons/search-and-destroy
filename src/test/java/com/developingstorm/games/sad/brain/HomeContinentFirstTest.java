@@ -103,4 +103,47 @@ public class HomeContinentFirstTest {
         assertFalse(brain.getBattleplan().isContinentConquered(home.getContinent()));
         assertEquals(Travel.LAND, home.getProduction().getTravel());
     }
+
+    @Test
+    public void openingBuildsOnlyInfantryAndTransports() {
+        // A small continent (2-4 cities, one a port) given wholly to A: A then holds at most 5
+        com.developingstorm.games.sad.Continent small = null;
+        for (com.developingstorm.games.sad.Continent c : game.getBoard().getContinents()) {
+            int n = c.getCities().size();
+            if (n >= 2 && n <= 4 && !c.coastalCities().isEmpty()
+                    && c.getCities().stream().allMatch(city -> city.getOwner() == null)) {
+                small = c;
+                break;
+            }
+        }
+        org.junit.jupiter.api.Assumptions.assumeTrue(small != null);
+        for (City c : small.getCities()) {
+            c.setOwner(a);
+        }
+        for (Location l : small.getLocations()) {
+            a.markExploredDirect(l);
+        }
+        org.junit.jupiter.api.Assumptions.assumeTrue(a.getCities().size() < 6);
+        City port = small.coastalCities().get(0);
+        port.produce(Type.DESTROYER);
+        brain.startNewTurn();
+
+        assertTrue(brain.getBattleplan().isEarlyExpansion());
+        Type t = port.getProduction();
+        assertTrue(t == Type.INFANTRY || t == Type.TRANSPORT, "opening build was " + t);
+        for (City c : a.getCities()) {
+            Type p = brain.getBattleplan().productionChoice(c);
+            assertTrue(p == Type.INFANTRY || p == Type.TRANSPORT, c + " chose " + p);
+        }
+    }
+
+    @Test
+    public void openingEndsAtSixCities() {
+        for (City c : game.getBoard().getCities()) {
+            if (a.getCities().size() >= 6) break;
+            if (c.getOwner() == null) c.setOwner(a);
+        }
+        brain.startNewTurn();
+        assertFalse(brain.getBattleplan().isEarlyExpansion());
+    }
 }

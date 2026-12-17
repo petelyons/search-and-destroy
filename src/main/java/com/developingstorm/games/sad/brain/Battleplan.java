@@ -321,11 +321,60 @@ public class Battleplan {
 
     /** Infantry to take cities, with an armor for every two infantry to explore and fight. */
     private Type landProductionChoice(City c) {
+        if (isEarlyExpansion()) {
+            return Type.INFANTRY;
+        }
         UnitStats stats = c.getContinentStats();
         stats.decrementProduction(c.getProduction());
         int infantry = stats.getCount(Type.INFANTRY) + stats.getProduction(Type.INFANTRY);
         int armor = stats.getCount(Type.ARMOR) + stats.getProduction(Type.ARMOR);
         return infantry >= 2 * (armor + 1) ? Type.ARMOR : Type.INFANTRY;
+    }
+
+    /** Cities to hold before the robot builds anything but infantry and transports. */
+    public static final int EARLY_EXPANSION_CITIES = 6;
+
+    /** The opening: fewer than {@link #EARLY_EXPANSION_CITIES} cities held. */
+    public boolean isEarlyExpansion() {
+        return this.player.getCities().size() < EARLY_EXPANSION_CITIES;
+    }
+
+    /**
+     * Opening production on a conquered continent: a port builds a transport while there are
+     * fewer than one per six infantry (counting ones being built), otherwise infantry.
+     */
+    private Type earlyProductionChoice(City c) {
+        if (!c.isCoastal()) {
+            return Type.INFANTRY;
+        }
+        int infantry = 0;
+        int transports = 0;
+        for (Unit u : this.player.getUnits()) {
+            if (u.getType() == Type.INFANTRY) infantry++;
+            if (u.getType() == Type.TRANSPORT) transports++;
+        }
+        for (City other : this.player.getCities()) {
+            if (other == c) continue;
+            if (other.getProduction() == Type.INFANTRY) infantry++;
+            if (other.getProduction() == Type.TRANSPORT) transports++;
+        }
+        return transports < 1 + infantry / 6 ? Type.TRANSPORT : Type.INFANTRY;
+    }
+
+    /**
+     * The city's current build breaks a production rule and should be replaced now: sea or
+     * air on a contested continent or in a feeder, or anything but infantry and transports
+     * during the opening.
+     */
+    public boolean mustRechoose(City c) {
+        Type p = c.getProduction();
+        if (p == null) {
+            return false;
+        }
+        if (p.getTravel() != Travel.LAND && (!isContinentConquered(c.getContinent()) || isFeeder(c))) {
+            return true;
+        }
+        return isEarlyExpansion() && p != Type.INFANTRY && p != Type.TRANSPORT;
     }
 
     public Type supplyBasedProductionChoice(City c) {
@@ -418,6 +467,11 @@ public class Battleplan {
         // PRIORITY 1: A city feeding a transport port builds land units for it
         if (isFeeder(city)) {
             return landProductionChoice(city);
+        }
+
+        // PRIORITY 2: Early expansion: only infantry and transports until we hold enough cities
+        if (isEarlyExpansion()) {
+            return earlyProductionChoice(city);
         }
 
         // Operation-driven production (getOperationProductionNeed) is disabled: operations
