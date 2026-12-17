@@ -21,8 +21,7 @@ public class AssignOrderCommand implements GameCommand {
     @Override
     public void execute(Game game) {
         if (unit != null && order != null) {
-            // Sentry is how a player ends an unload. Moving keeps unloading on, so cargo wakes
-            // at each coastal stop (unloading still ends when the transport leaves the coast).
+            // Sentry ends an unload (so does the transport leaving the coast).
             if (order.getType() == OrderType.SENTRY) {
                 unit.cancelUnloading();
             }

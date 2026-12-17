@@ -15,13 +15,23 @@ public final class PatrolLookout {
      * Carried units are cargo, not sightings: the player is told about the ship carrying them.
      */
     public static Unit unreportedEnemyInSight(Game game, Unit patroller) {
+        return unreportedEnemyInSight(game, patroller, false);
+    }
+
+    /** What a patrol stops for: as above, but air and sea patrols ignore land units. */
+    public static Unit patrolSighting(Game game, Unit patroller) {
+        return unreportedEnemyInSight(game, patroller, patroller.getTravel() != Travel.LAND);
+    }
+
+    private static Unit unreportedEnemyInSight(Game game, Unit patroller, boolean ignoreLand) {
         Player owner = patroller.getOwner();
         Type type = patroller.getType();
         int range = type.getVisionDistance();
         Unit nearest = null;
         int nearestDist = Integer.MAX_VALUE;
         for (Unit u : game.units()) {
-            if (u.getOwner() == owner || u.isDead() || u.isCarried() || owner.isReported(u)) {
+            if (u.getOwner() == owner || u.isDead() || u.isCarried() || owner.isReported(u)
+                    || (ignoreLand && u.getTravel() == Travel.LAND)) {
                 continue;
             }
             int d = patroller.getLocation().distance(u.getLocation());

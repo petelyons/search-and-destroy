@@ -59,7 +59,7 @@ class PathCalculator {
     }
 
     /** As above, but only units within {@code unitBlockRadius} hexes of {@code from} block the way. */
-    static Path calcTravelPath(
+    static synchronized Path calcTravelPath(
         Game game,
         Board board,
         Player player,
@@ -70,6 +70,7 @@ class PathCalculator {
         boolean canExplore,
         int unitBlockRadius
     ) {
+        // Synchronized: MapState is static, and the UI thread measures paths for arrows
         MapState.start(
             game,
             board,

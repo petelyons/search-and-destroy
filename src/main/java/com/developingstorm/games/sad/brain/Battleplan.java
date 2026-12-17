@@ -295,6 +295,39 @@ public class Battleplan {
         return expandUnloadingPoints;
     }
 
+    /**
+     * Every land hex of the continent is explored, every city on it is ours, and no enemy
+     * land unit is seen on it. A lost city or a landing makes it contested again.
+     */
+    public boolean isContinentConquered(Continent cont) {
+        if (cont == null) {
+            return true;
+        }
+        if (this.player.seesEnemyLandUnitOn(cont)) {
+            return false;
+        }
+        for (City c : cont.getCities()) {
+            if (c.getOwner() != this.player) {
+                return false;
+            }
+        }
+        for (Location l : cont.getLocations()) {
+            if (!this.player.isExplored(l)) {
+                return false;
+            }
+        }
+        return true;
+    }
+
+    /** Infantry to take cities, with an armor for every two infantry to explore and fight. */
+    private Type landProductionChoice(City c) {
+        UnitStats stats = c.getContinentStats();
+        stats.decrementProduction(c.getProduction());
+        int infantry = stats.getCount(Type.INFANTRY) + stats.getProduction(Type.INFANTRY);
+        int armor = stats.getCount(Type.ARMOR) + stats.getProduction(Type.ARMOR);
+        return infantry >= 2 * (armor + 1) ? Type.ARMOR : Type.INFANTRY;
+    }
+
     public Type supplyBasedProductionChoice(City c) {
         this.us.recalc();
         if (c.isCoastal()) {
@@ -376,15 +409,15 @@ public class Battleplan {
     public Type productionChoice(City city) {
         Continent cont = city.getContinent();
 
-        // PRIORITY 1: Production pairs - dedicated amphibious factories
-        // These pairs ignore most other concerns and focus on invasion
-        ProductionPair pair = getProductionPair(city);
-        if (pair != null) {
-            if (city.equals(pair.getCoastalCity())) {
-                return Type.TRANSPORT;
-            } else {
-                return Type.INFANTRY;
-            }
+        // PRIORITY 0: Land units only until the home continent is explored and all its
+        // cities are ours. No sea or air units before then.
+        if (!isContinentConquered(cont)) {
+            return landProductionChoice(city);
+        }
+
+        // PRIORITY 1: A city feeding a transport port builds land units for it
+        if (isFeeder(city)) {
+            return landProductionChoice(city);
         }
 
         // Operation-driven production (getOperationProductionNeed) is disabled: operations
@@ -538,61 +571,51 @@ public class Battleplan {
     }
 
     /**
-     * Create production pairs: coastal cities paired with nearby inland cities
-     * for dedicated amphibious assault production.
+     * Pair every port building transports with a city on its continent dedicated to land
+     * units for it: the nearest free inland city, else the nearest other port not building
+     * transports. A continent with only one city gets no pair. Rebuilt every turn.
      */
     private void createProductionPairs() {
-        // Get all our cities
-        java.util.List<City> coastalCities = player
-            .getCities()
-            .stream()
-            .filter(City::isCoastal)
-            .collect(java.util.stream.Collectors.toList());
-
-        java.util.List<City> inlandCities = player
-            .getCities()
-            .stream()
-            .filter(c -> !c.isCoastal())
-            .collect(java.util.stream.Collectors.toList());
-
-        // For each coastal city, find the nearest inland city
-        for (City coastal : coastalCities) {
-            City nearestInland = null;
-            int minDistance = Integer.MAX_VALUE;
-
-            for (City inland : inlandCities) {
-                // Skip if already paired
-                boolean alreadyPaired = productionPairs
-                    .stream()
-                    .anyMatch(pair -> pair.getInlandCity().equals(inland));
-                if (alreadyPaired) continue;
-
-                int distance = coastal
-                    .getLocation()
-                    .distance(inland.getLocation());
-                if (distance < minDistance) {
-                    minDistance = distance;
-                    nearestInland = inland;
-                }
-            }
-
-            // Create pair if we found a suitable inland city (within 10 hexes)
-            if (nearestInland != null && minDistance <= 10) {
-                ProductionPair pair = new ProductionPair(
-                    coastal,
-                    nearestInland,
-                    minDistance
-                );
-                productionPairs.add(pair);
-                Log.info("Created production pair: " + pair);
+        java.util.List<City> ports = new java.util.ArrayList<>();
+        for (City c : player.getCities()) {
+            if (c.isCoastal() && c.getProduction() == Type.TRANSPORT
+                    && c.getContinent() != null && c.getContinent().getCities().size() > 1) {
+                ports.add(c);
             }
         }
+        Set<City> feeders = new HashSet<>();
+        for (City port : ports) {
+            City feeder = nearestFeeder(port, feeders, false);
+            if (feeder == null) {
+                feeder = nearestFeeder(port, feeders, true);
+            }
+            if (feeder == null) {
+                Log.info("No city free to feed port " + port);
+                continue;
+            }
+            feeders.add(feeder);
+            ProductionPair pair = new ProductionPair(port, feeder,
+                port.getLocation().distance(feeder.getLocation()));
+            productionPairs.add(pair);
+            Log.info("Created production pair: " + pair);
+        }
+    }
 
-        Log.info(
-            "Created " +
-                productionPairs.size() +
-                " production pairs for amphibious operations"
-        );
+    private City nearestFeeder(City port, Set<City> taken, boolean coastal) {
+        City best = null;
+        int bestDist = Integer.MAX_VALUE;
+        for (City c : port.getContinent().getCities()) {
+            if (c == port || c.getOwner() != player || taken.contains(c) || c.isCoastal() != coastal
+                    || (c.isCoastal() && c.getProduction() == Type.TRANSPORT)) {
+                continue;
+            }
+            int d = port.getLocation().distance(c.getLocation());
+            if (d < bestDist) {
+                best = c;
+                bestDist = d;
+            }
+        }
+        return best;
     }
 
     /**
@@ -604,6 +627,21 @@ public class Battleplan {
             .filter(pair -> pair.contains(city))
             .findFirst()
             .orElse(null);
+    }
+
+    /** The city builds land units for a transport port. */
+    public boolean isFeeder(City city) {
+        return feederPort(city) != null;
+    }
+
+    /** The port this city feeds, or null if it feeds none. */
+    public City feederPort(City city) {
+        for (ProductionPair pair : productionPairs) {
+            if (pair.getFeederCity().equals(city)) {
+                return pair.getCoastalCity();
+            }
+        }
+        return null;
     }
 
     /**

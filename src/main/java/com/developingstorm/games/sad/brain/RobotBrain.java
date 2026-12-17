@@ -5,6 +5,7 @@ import com.developingstorm.games.sad.IBrain;
 import com.developingstorm.games.sad.Order;
 import com.developingstorm.games.sad.OrderType;
 import com.developingstorm.games.sad.Robot;
+import com.developingstorm.games.sad.Travel;
 import com.developingstorm.games.sad.Type;
 import com.developingstorm.games.sad.Unit;
 import com.developingstorm.games.sad.brain.commit.BattleplanCommitmentContext;
@@ -80,7 +81,13 @@ public class RobotBrain implements IBrain {
         });
 
         for (City c : this.owner.getCities()) {
-            if (c.productionCompleted()) {
+            // A contested continent, or a city feeding a transport port, switches to land
+            // units at once, dropping sea/air builds
+            boolean mustBuildLand = c.getProduction() != null
+                && c.getProduction().getTravel() != Travel.LAND
+                && (!this.battleplan.isContinentConquered(c.getContinent())
+                    || this.battleplan.isFeeder(c));
+            if (c.productionCompleted() || mustBuildLand) {
                 Type t = this.battleplan.productionChoice(c);
                 Log.debug(
                     this.owner,

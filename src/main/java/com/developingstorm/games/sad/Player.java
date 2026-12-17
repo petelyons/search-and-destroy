@@ -7,6 +7,7 @@ import com.developingstorm.games.sad.util.Log;
 import com.developingstorm.util.Graph;
 import com.developingstorm.util.GraphNode;
 import java.util.ArrayList;
+import java.util.Comparator;
 import java.util.Collection;
 import java.util.HashMap;
 import java.util.HashSet;
@@ -359,6 +360,17 @@ public class Player implements UnitLens, LocationLens {
      * and re-populates the legacy {@code enemyUnits} set from current
      * contacts only (for backwards compatibility with existing callers).
      */
+    /** An enemy land unit seen this turn stands on the continent. */
+    public boolean seesEnemyLandUnitOn(Continent cont) {
+        for (Unit e : this.enemyUnits) {
+            if (!e.isDead() && e.getTravel() == Travel.LAND && !e.isCarried()
+                    && cont.getLocations().contains(e.getLocation())) {
+                return true;
+            }
+        }
+        return false;
+    }
+
     void scanForContacts() {
         this.enemyUnits.clear();
         int currentTurn = this.game.getTurn();
@@ -1159,10 +1171,61 @@ public class Player implements UnitLens, LocationLens {
         return counts;
     }
 
-    public List<Unit> unplayedUnits() {
-        ArrayList<Unit> units = new ArrayList<Unit>();
+    /** A carried unit woken to unload that still has to decide whether to disembark. */
+    private static boolean awaitsDisembark(Unit u) {
+        return (
+            u.isCarried() &&
+            u.onboard != null &&
+            u.onboard.isUnloadingMode() &&
+            !u.turn().isDone() &&
+            !u.hasOrders() &&
+            u.life().hasMoves() &&
+            u.canDisembark()
+        );
+    }
 
-        //   forEachUnit((Unit u)->{Log.info(u, (u.life().hasMoves() ? "HAS MOVES" : "NO MOVES")); });
+    /** A transport whose cargo still gets to unload before it plays. */
+    private static boolean hasCargoAwaitingDisembark(Unit transport) {
+        if (!transport.isTransport() || !transport.isUnloadingMode() || transport.carries == null) {
+            return false;
+        }
+        for (Unit c : transport.carries) {
+            if (awaitsDisembark(c)) {
+                return true;
+            }
+        }
+        return false;
+    }
+
+    /**
+     * Once an unloading transport's turn is over and the rest of its cargo has played:
+     * if it moved along the coast, sleeping cargo wakes to unload at the new spot, and
+     * cargo that skipped gets one more chance.
+     */
+    private void reopenSkippedCargo() {
+        for (Unit t : this.units) {
+            if (!t.isTransport() || !t.isUnloadingMode() || !t.turn().isDone() || t.carries == null
+                    || hasCargoAwaitingDisembark(t)) {
+                continue;
+            }
+            if (t.turn().consumeMovedWhileUnloading()) {
+                t.wakeDisembarkableUnits();
+            }
+            if (isRobot()) {
+                continue;
+            }
+            for (Unit c : t.carries) {
+                if (c.life().hasMoves() && c.canDisembark() && c.turn().offerSecondChance()) {
+                    Log.info(c, "Another chance to unload");
+                }
+            }
+        }
+    }
+
+    public List<Unit> unplayedUnits() {
+        reopenSkippedCargo();
+
+        ArrayList<Unit> units = new ArrayList<Unit>();
 
         forEachUnit((Unit u) -> {
             if (u.turn().isDone()) {
@@ -1170,29 +1233,30 @@ public class Player implements UnitLens, LocationLens {
             }
             if (u.life().hasMoves()) {
                 if (!u.isCarried()) {
-                    units.add(u);
-                } else if (
-                    !u.hasOrders() &&
-                    u.onboard != null &&
-                    u.onboard.isUnloadingMode() &&
-                    u.canDisembark()
-                ) {
-                    // Carried unit woken for unloading — only if there's a valid hex
+                    // Cargo unloads before its transport moves
+                    if (!hasCargoAwaitingDisembark(u)) {
+                        units.add(u);
+                    }
+                } else if (awaitsDisembark(u)) {
                     units.add(u);
                 }
             }
         });
 
+        // Cargo first, longest move range first, so armor unloads before infantry
+        units.sort(Comparator.comparingInt((Unit u) -> u.isCarried() ? -u.getType().getDist() : 0));
+
         Unit selected = this.game.selectedUnit();
         if (selected != null) {
             Location loc = selected.getLocation();
-            List<Unit> atLoc = this.game.unitsAtLocation(loc);
-            for (Unit u : atLoc) {
-                if (units.contains(u)) {
-                    units.remove(u);
-                    units.add(0, u);
+            List<Unit> atLoc = new ArrayList<>();
+            for (Unit u : units) {
+                if (u.getLocation().equals(loc)) {
+                    atLoc.add(u);
                 }
             }
+            units.removeAll(atLoc);
+            units.addAll(0, atLoc);
         }
 
         Log.info("Found " + units.size() + " potentially playable units");

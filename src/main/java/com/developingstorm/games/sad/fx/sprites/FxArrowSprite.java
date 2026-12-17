@@ -16,6 +16,9 @@ public class FxArrowSprite extends FxSprite {
     private Color color;
     private double width;
 
+    // Number of hexes the move would require; -1 hides the label
+    private int moveCount = -1;
+
     // Animation state
     private int currentFrame;
     private int totalFrames;
@@ -43,6 +46,11 @@ public class FxArrowSprite extends FxSprite {
 
     public void setColor(Color color) {
         this.color = color;
+    }
+
+    /** Number of hexes the move would require, shown as a badge beside the arrow head. Pass -1 to hide it. */
+    public void setMoveCount(int moveCount) {
+        this.moveCount = moveCount;
     }
 
     public void setArrow(
@@ -106,6 +114,53 @@ public class FxArrowSprite extends FxSprite {
         gc.setStroke(oldStroke);
         gc.setFill(oldFill);
         gc.setLineWidth(oldLineWidth);
+
+        if (moveCount >= 0) {
+            drawMoveCountBadge(gc);
+        }
+    }
+
+    /** Draws a small badge with the move count, offset to the side of the arrow head. */
+    private void drawMoveCountBadge(GraphicsContext gc) {
+        double dx = headX - tailX;
+        double dy = headY - tailY;
+        double len = Math.hypot(dx, dy);
+        if (len == 0) {
+            return;
+        }
+
+        double ux = dx / len;
+        double uy = dy / len;
+        // Beside the arrow head: back along the line to the head's base, then out to the side
+        double px = -uy;
+        double py = ux;
+        double back = 8;
+        double side = 16;
+        double midX = headX - ux * back + px * side;
+        double midY = headY - uy * back + py * side;
+
+        String text = String.valueOf(moveCount);
+        double badgeSize = text.length() == 1 ? 14 : 18;
+
+        gc.setFill(Color.WHITE);
+        gc.setStroke(Color.BLACK);
+        gc.setLineWidth(1.5);
+        gc.fillOval(midX - badgeSize / 2, midY - badgeSize / 2, badgeSize, badgeSize);
+        gc.strokeOval(midX - badgeSize / 2, midY - badgeSize / 2, badgeSize, badgeSize);
+
+        gc.setFill(Color.BLACK);
+        gc.setFont(
+            javafx.scene.text.Font.font(
+                "Arial",
+                javafx.scene.text.FontWeight.BOLD,
+                text.length() == 1 ? 10 : 9
+            )
+        );
+        gc.setTextAlign(javafx.scene.text.TextAlignment.CENTER);
+        gc.setTextBaseline(javafx.geometry.VPos.CENTER);
+        gc.fillText(text, midX, midY);
+        gc.setTextAlign(javafx.scene.text.TextAlignment.LEFT);
+        gc.setTextBaseline(javafx.geometry.VPos.BASELINE);
     }
 
     /**

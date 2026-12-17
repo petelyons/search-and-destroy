@@ -1,31 +1,28 @@
 package com.developingstorm.games.sad.brain;
 
+import com.developingstorm.games.hexboard.Location;
 import com.developingstorm.games.sad.City;
-import com.developingstorm.games.sad.Type;
 
 /**
- * Represents a production pair: one coastal city producing transports
- * paired with one nearby inland city producing infantry.
- *
- * This pair operates as a dedicated amphibious assault factory,
- * ignoring most other strategic concerns to focus on invasion operations.
+ * A port building transports and the city on its continent dedicated to feeding it: the
+ * feeder builds only land units, and each one goes straight to the port to board.
+ * The feeder is inland when the continent has a free inland city, otherwise another port.
  */
 public class ProductionPair {
 
-    private final City coastalCity;  // Produces transports
-    private final City inlandCity;   // Produces infantry
-    private final int distance;      // Distance between the cities
+    private final City coastalCity; // Builds transports
+    private final City feederCity; // Builds land units for the port
+    private final int distance;
 
-    public ProductionPair(City coastalCity, City inlandCity, int distance) {
+    public ProductionPair(City coastalCity, City feederCity, int distance) {
         if (!coastalCity.isCoastal()) {
             throw new IllegalArgumentException("Coastal city must be coastal: " + coastalCity);
         }
-        if (inlandCity.isCoastal()) {
-            throw new IllegalArgumentException("Inland city must not be coastal: " + inlandCity);
+        if (coastalCity.equals(feederCity)) {
+            throw new IllegalArgumentException("A port cannot feed itself: " + coastalCity);
         }
-
         this.coastalCity = coastalCity;
-        this.inlandCity = inlandCity;
+        this.feederCity = feederCity;
         this.distance = distance;
     }
 
@@ -33,45 +30,26 @@ public class ProductionPair {
         return coastalCity;
     }
 
-    public City getInlandCity() {
-        return inlandCity;
+    public City getFeederCity() {
+        return feederCity;
     }
 
     public int getDistance() {
         return distance;
     }
 
-    /**
-     * Get production type for the coastal city (always TRANSPORT).
-     */
-    public Type getCoastalProduction() {
-        return Type.TRANSPORT;
-    }
-
-    /**
-     * Get production type for the inland city (always INFANTRY).
-     */
-    public Type getInlandProduction() {
-        return Type.INFANTRY;
-    }
-
-    /**
-     * Check if a city is part of this pair.
-     */
     public boolean contains(City city) {
-        return city.equals(coastalCity) || city.equals(inlandCity);
+        return city.equals(coastalCity) || city.equals(feederCity);
     }
 
-    /**
-     * Get the rally point for this pair (coastal city location).
-     */
-    public com.developingstorm.games.hexboard.Location getRallyPoint() {
+    /** Where the feeder's units gather: the port. */
+    public Location getRallyPoint() {
         return coastalCity.getLocation();
     }
 
     @Override
     public String toString() {
-        return String.format("ProductionPair[coastal=%s, inland=%s, dist=%d]",
-            coastalCity.getLocation(), inlandCity.getLocation(), distance);
+        return String.format("ProductionPair[coastal=%s, feeder=%s, dist=%d]",
+            coastalCity.getLocation(), feederCity.getLocation(), distance);
     }
 }

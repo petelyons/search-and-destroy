@@ -220,6 +220,21 @@ public class Game implements UnitLens, LocationLens {
             this, this.board, player, from, to, travel, true, true, unitBlockRadius);
     }
 
+    /**
+     * Hexes a path from {@code from} to {@code to} takes for this travel type, ignoring units;
+     * -1 if there is none. Air flies straight.
+     */
+    public int travelDistance(Player player, Location from, Location to, Travel travel) {
+        if (from.equals(to)) {
+            return 0;
+        }
+        if (travel == Travel.AIR) {
+            return from.distance(to);
+        }
+        Path path = calcTravelPath(player, from, to, travel, false, true);
+        return path == null || path.isEmpty() ? -1 : path.length();
+    }
+
     public boolean isPaused() {
         return paused;
     }

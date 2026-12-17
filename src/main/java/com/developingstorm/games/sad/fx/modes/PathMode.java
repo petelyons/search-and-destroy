@@ -27,6 +27,7 @@ public class PathMode extends AbstractMapCanvasMode {
     private City originCity;
     private Travel travelType;
     private FxArrowSprite arrow;
+    private Location lastHover;
 
     public PathMode(
         MapCanvas canvas,
@@ -76,6 +77,7 @@ public class PathMode extends AbstractMapCanvasMode {
         originCity = null;
         travelType = null;
         arrow = null;
+        lastHover = null;
     }
 
     @Override
@@ -119,6 +121,12 @@ public class PathMode extends AbstractMapCanvasMode {
                 originCity.getLocation()
             );
             double[] cursorPos = { event.getX(), event.getY() };
+            if (!location.equals(lastHover)) {
+                lastHover = location;
+                arrow.setMoveCount(location.equals(originCity.getLocation()) ? -1
+                    : game.travelDistance(originCity.getOwner(), originCity.getLocation(),
+                        location, travelType));
+            }
             arrow.setArrow(
                 originCenter[0],
                 originCenter[1],

@@ -401,22 +401,19 @@ public abstract class Unit {
                 u2.changeLoc(this.loc);
             }
 
-            // If this is a transport not along coast, carried units should be in sentry
-            if (this.isTransport() && !isAlongCoast()) {
-                // Clear unloading mode when leaving coast
-                if (this.unloadingMode) {
-                    setUnloadingMode(false);
-                }
-                for (Unit u2 : this.carries) {
-                    if (!u2.inSentryMode()) {
-                        u2.orderSentry();
+            if (this.isTransport()) {
+                if (!isAlongCoast()) {
+                    // Leaving the coast stops unloading: cargo goes back to sentry
+                    cancelUnloading();
+                    for (Unit u2 : this.carries) {
+                        if (!u2.inSentryMode()) {
+                            u2.orderSentry();
+                        }
                     }
+                } else if (this.unloadingMode) {
+                    // Cargo is offered the new coast once the transport's turn is over
+                    this.turn.markMovedWhileUnloading();
                 }
-            }
-
-            // After each move step, wake carried units that can now disembark
-            if (this.isTransport() && this.unloadingMode && isAlongCoast()) {
-                wakeDisembarkableUnits();
             }
         }
 
@@ -471,21 +468,23 @@ public abstract class Unit {
 
         // Auto-load onto transport if moving into same hex
         if (this.travel == Travel.LAND && !this.isCarried()) {
-            // Look for a friendly transport at this location
-            List<Unit> unitsHere = this.game.unitsAtLocation(loc);
-            for (Unit otherUnit : unitsHere) {
+            // Load onto the fullest friendly transport here, so one fills before the next
+            Unit transport = null;
+            for (Unit otherUnit : this.game.unitsAtLocation(loc)) {
                 if (
                     otherUnit != this &&
                     otherUnit.getOwner() == this.owner &&
                     otherUnit.isTransport() &&
-                    otherUnit.canLoad(this)
+                    otherUnit.canLoad(this) &&
+                    (transport == null || otherUnit.carriedWeight() > transport.carriedWeight())
                 ) {
-                    // Auto-load onto the transport
-                    otherUnit.load(this);
-                    Log.info(this, "Auto-loaded onto transport at " + loc);
-                    this.turn.clearOrderAndCompleteTurn();
-                    break; // Only load onto one transport
+                    transport = otherUnit;
                 }
+            }
+            if (transport != null) {
+                transport.load(this);
+                Log.info(this, "Auto-loaded onto transport at " + loc);
+                this.turn.clearOrderAndCompleteTurn();
             }
         }
 
@@ -891,6 +890,25 @@ public abstract class Unit {
         }
     }
 
+    /**
+     * Where {@code u} should load: the fullest of this carrier and the owner's other carriers
+     * here that are loading (sentry) and have room for it, so one fills before the next.
+     * This carrier wins ties. Null if none has room.
+     */
+    public Unit fullestLoaderFor(Unit u) {
+        Unit best = canCarry(u) ? this : null;
+        for (Unit o : this.game.unitsAtLocation(this.loc)) {
+            if (o == this || o == u || o.owner != this.owner || o.isCarried()
+                    || !o.inSentryMode() || !o.canCarry(u)) {
+                continue;
+            }
+            if (best == null || o.carriedWeight() > best.carriedWeight()) {
+                best = o;
+            }
+        }
+        return best;
+    }
+
     public void autoLoad() {
         if (this.game.isCity(this.loc)) {
             if (carriableWeight() > 0 && carriedWeight() < carriableWeight()) {
@@ -910,12 +928,13 @@ public abstract class Unit {
                         ) {
                             continue;
                         }
-                        if (canCarry(u)) {
+                        Unit target = fullestLoaderFor(u);
+                        if (target != null) {
                             Log.debug(
-                                this,
+                                target,
                                 "Auto-loading unit: " + u.toUIString()
                             );
-                            addCarried(u);
+                            target.addCarried(u);
                         }
                     }
                 }
@@ -1397,7 +1416,7 @@ public abstract class Unit {
             return;
         }
         for (Unit u : carries) {
-            if (!u.hasOrders()) {
+            if (!u.hasOrders() || u.getOrder().getType() == OrderType.SKIPTURN) {
                 u.orderSentry();
             }
         }
@@ -1406,7 +1425,8 @@ public abstract class Unit {
 
     /**
      * Wake all carried units that have a valid hex to disembark to.
-     * Called after each transport move step while in unloading mode.
+     * Called when the Unload order executes, and after an unloading transport's turn
+     * ends if it moved along the coast.
      */
     public void wakeDisembarkableUnits() {
         if (carries == null || !unloadingMode) {

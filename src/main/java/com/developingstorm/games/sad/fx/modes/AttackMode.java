@@ -14,12 +14,8 @@ import javafx.scene.input.MouseEvent;
 import javafx.scene.paint.Color;
 
 /**
- * Attack mode for targeting enemy units.
- * Shows an arrow from attacking unit to target following cursor.
- * Click on enemy unit to initiate attack.
- *
- * TODO: Implement full attack targeting logic.
- * Matches Swing's AttackCommander/AttackModeController behavior.
+ * Bombard mode: an arrow follows the cursor from the ship, red over an enemy land unit it
+ * can bombard. Clicking one orders the bombardment (the ship closes in first if needed).
  */
 public class AttackMode extends AbstractMapCanvasMode {
 
@@ -69,9 +65,8 @@ public class AttackMode extends AbstractMapCanvasMode {
             return;
         }
 
-        Unit targetUnit = query.getUnitAtLocation(location);
-        if (targetUnit != null && isValidTarget(targetUnit)) {
-            // Issue bombardment attack order
+        if (isValidTarget(location)) {
+            // Bombard: the ship closes in first if the target isn't adjacent
             com.developingstorm.games.sad.orders.Attack attackOrder =
                 attackingUnit.newAttackOrder(location);
             controller.issueOrder(attackingUnit, attackOrder);
@@ -92,8 +87,7 @@ public class AttackMode extends AbstractMapCanvasMode {
             double[] cursorPos = { event.getX(), event.getY() };
 
             // Change arrow color based on whether target is valid
-            Unit targetUnit = query.getUnitAtLocation(location);
-            if (targetUnit != null && isValidTarget(targetUnit)) {
+            if (isValidTarget(location)) {
                 arrow = new FxArrowSprite(Color.RED);
             } else {
                 arrow = new FxArrowSprite(Color.GRAY);
@@ -125,20 +119,18 @@ public class AttackMode extends AbstractMapCanvasMode {
         }
     }
 
-    /**
-     * Check if a unit is a valid attack target.
-     */
-    private boolean isValidTarget(Unit target) {
-        if (target == null || attackingUnit == null) {
+    /** A hex holding an enemy land unit the player can see. */
+    private boolean isValidTarget(Location location) {
+        if (location == null || attackingUnit == null) {
             return false;
         }
-
-        // Can't attack own units
-        if (target.getOwner() == attackingUnit.getOwner()) {
+        Unit target = com.developingstorm.games.sad.orders.Attack.bombardTarget(
+            game, attackingUnit, location);
+        if (target == null) {
             return false;
         }
-
-        // TODO: Check range, line of sight, etc.
-        return true;
+        com.developingstorm.games.sad.Vision v =
+            attackingUnit.getOwner().getVisibility(location);
+        return v != null && target.isVisible(v);
     }
 }

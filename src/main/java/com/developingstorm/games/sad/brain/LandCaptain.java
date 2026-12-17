@@ -40,6 +40,14 @@ public class LandCaptain extends UnitCaptain<Unit> {
             }
         }
 
+        // A unit built by a city feeding a transport port goes straight to the port
+        if (!u.isCarried() && isInProducingCity(u)) {
+            City port = plan.feederPort(plan.getBoard().getCity(u.getLocation()));
+            if (port != null) {
+                return stage(u, port.getLocation());
+            }
+        }
+
         // Land units can defend, but not if:
         // - Being carried on a transport (in transit for amphibious ops)
         // - In a city producing them (just spawned, need to get to front)

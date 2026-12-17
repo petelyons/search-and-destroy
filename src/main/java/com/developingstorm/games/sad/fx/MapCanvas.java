@@ -1980,6 +1980,7 @@ public class MapCanvas extends StackPane {
                     destCenter[0],
                     destCenter[1]
                 );
+                arrow.setMoveCount(game.travelDistance(player, c.getLocation(), airPath.getLocation(), Travel.AIR));
                 this.airPaths.add(arrow);
             }
 
@@ -1992,6 +1993,7 @@ public class MapCanvas extends StackPane {
                     destCenter[0],
                     destCenter[1]
                 );
+                arrow.setMoveCount(game.travelDistance(player, c.getLocation(), seaPath.getLocation(), Travel.SEA));
                 this.seaPaths.add(arrow);
             }
 
@@ -2006,6 +2008,7 @@ public class MapCanvas extends StackPane {
                     destCenter[0],
                     destCenter[1]
                 );
+                arrow.setMoveCount(game.travelDistance(player, c.getLocation(), groundPath.getLocation(), Travel.LAND));
                 this.groundPaths.add(arrow);
             }
         }

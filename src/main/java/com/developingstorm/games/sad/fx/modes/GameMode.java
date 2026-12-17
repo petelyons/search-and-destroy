@@ -3,6 +3,7 @@ package com.developingstorm.games.sad.fx.modes;
 import com.developingstorm.games.hexboard.Location;
 import com.developingstorm.games.sad.AirRange;
 import com.developingstorm.games.sad.Game;
+import com.developingstorm.games.sad.Path;
 import com.developingstorm.games.sad.Unit;
 import com.developingstorm.games.sad.controller.GameController;
 import com.developingstorm.games.sad.controller.GameQueryService;
@@ -110,6 +111,7 @@ public class GameMode extends AbstractMapCanvasMode {
         if (!location.equals(from)) {
             // Show line from mouse down location to current drag location
             dragArrow.setColor(arrowColor(AirRange.reach(game, selected, location)));
+            dragArrow.setMoveCount(moveCount(selected, location));
             showDragLine(from, location);
             canvas.refresh();
         }
@@ -173,6 +175,12 @@ public class GameMode extends AbstractMapCanvasMode {
         showDragLine(null, null);
     }
 
+    /** Number of hexes the move to {@code to} would require, or -1 if no path exists. */
+    private static int moveCount(Unit unit, Location to) {
+        Path path = unit.getPath(to);
+        return path == null ? -1 : path.length();
+    }
+
     /** Drag arrow colour: grey, amber past half the fuel left, red where a plane would crash. */
     static Color arrowColor(AirRange.Reach reach) {
         return switch (reach) {
@@ -189,6 +197,7 @@ public class GameMode extends AbstractMapCanvasMode {
         if (start == null || end == null) {
             // Clear arrow
             dragArrow.setArrow(0, 0, 0, 0);
+            dragArrow.setMoveCount(-1);
         } else {
             double[] startCenter = canvas.getHexCenter(start);
             double[] endCenter = canvas.getHexCenter(end);

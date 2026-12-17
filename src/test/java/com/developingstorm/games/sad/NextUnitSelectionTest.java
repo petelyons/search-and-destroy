@@ -84,12 +84,75 @@ public class NextUnitSelectionTest {
     }
 
     @Test
-    public void skippingACarriedUnitMovesOnToTheNextUnit() {
+    public void skippingACarriedUnitMovesOnToTheNextCargo() {
         game.selectUnit(first);
         first.assignOrder(first.newSkipTurn());
-        first.turn().attemptTurn(); // also skips the rest of the cargo
+        first.turn().attemptTurn();
 
-        assertSame(ashore, human.chooseUnitNeedingOrders());
+        assertSame(second, human.chooseUnitNeedingOrders());
+    }
+
+    @Test
+    public void skippedCargoGetsAnotherChanceAfterTheTransportsTurn() {
+        first.assignOrder(first.newSkipTurn());
+        first.turn().attemptTurn();
+        second.assignOrder(second.newSkipTurn());
+        second.turn().attemptTurn();
+
+        java.util.List<Unit> unplayed = human.unplayedUnits();
+        assertTrue(unplayed.contains(first));
+        assertTrue(unplayed.contains(second));
+
+        // Only one extra chance
+        first.assignOrder(first.newSkipTurn());
+        first.turn().attemptTurn();
+        assertFalse(human.unplayedUnits().contains(first));
+    }
+
+    @Test
+    public void longerRangeCargoUnloadsFirst() {
+        Unit armor = create(Type.ARMOR, transport.getLocation());
+        armor.turn().beginTurn();
+        transport.addCarried(armor);
+        transport.wakeDisembarkableUnits();
+
+        assertSame(armor, human.unplayedUnits().get(0));
+    }
+
+    @Test
+    public void transportWaitsForItsCargo() {
+        transport.turn().beginTurn();
+        assertFalse(human.unplayedUnits().contains(transport));
+
+        first.assignOrder(first.newSkipTurn());
+        first.turn().attemptTurn();
+        second.assignOrder(second.newSkipTurn());
+        second.turn().attemptTurn();
+        assertTrue(human.unplayedUnits().contains(transport));
+    }
+
+    @Test
+    public void transportCanUnloadAfterMovingAlongTheCoast() {
+        transport.turn().beginTurn();
+        first.orderSentry();
+        second.orderSentry();
+        Location to = null;
+        for (Location n : transport.getLocation().getRing(1)) {
+            if (game.getBoard().isWater(n) && game.unitsAtLocation(n).isEmpty()) {
+                for (Location m : n.getRing(1)) {
+                    if (game.getBoard().isLand(m) && game.unitsAtLocation(m).isEmpty()) {
+                        to = n;
+                    }
+                }
+            }
+        }
+        assertNotNull(to);
+        transport.move(to);
+        assertTrue(transport.isUnloadingMode());
+        assertFalse(human.unplayedUnits().contains(first)); // not until the transport's turn ends
+
+        transport.turn().completeTurn();
+        assertTrue(human.unplayedUnits().contains(first));
     }
 
     @Test

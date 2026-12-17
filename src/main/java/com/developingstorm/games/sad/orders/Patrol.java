@@ -120,7 +120,7 @@ public class Patrol extends Order {
 
         // A human patrol is a lookout: stop and report an unreported enemy in sight
         if (isLookout()) {
-            Unit seen = PatrolLookout.unreportedEnemyInSight(this.game, this.unit);
+            Unit seen = PatrolLookout.patrolSighting(this.game, this.unit);
             if (seen != null) {
                 return reportSighting(seen);
             }
@@ -231,7 +231,7 @@ public class Patrol extends Order {
         if (isLookout()) {
             this.currentMove.setStopAtEnemies(true);
             this.currentMove.setInterrupt(() -> {
-                this.pendingSighting = PatrolLookout.unreportedEnemyInSight(this.game, this.unit);
+                this.pendingSighting = PatrolLookout.patrolSighting(this.game, this.unit);
                 return this.pendingSighting != null;
             });
         }

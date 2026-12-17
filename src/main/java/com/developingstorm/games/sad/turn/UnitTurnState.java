@@ -21,6 +21,9 @@ public class UnitTurnState {
     private final Unit unit;
     private int attemptCounter;
     private PathFinder pathFinder;
+    private boolean skipped;
+    private boolean secondChanceUsed;
+    private boolean movedWhileUnloading;
 
     public UnitTurnState(Game g, Unit u) {
         game = g;
@@ -123,6 +126,9 @@ public class UnitTurnState {
 
     public void beginTurn() {
         attemptCounter = 0;
+        skipped = false;
+        secondChanceUsed = false;
+        movedWhileUnloading = false;
         // Clear obstructions but keep cached path for same destination
         if (pathFinder != null) {
             pathFinder.clearObstructions();
@@ -194,6 +200,39 @@ public class UnitTurnState {
         } else {
             orderState = OrderState.AWAITING_ORDERS;
         }
+    }
+
+    /** An unloading transport moved along the coast this turn. */
+    public void markMovedWhileUnloading() {
+        movedWhileUnloading = true;
+    }
+
+    /** True once after {@link #markMovedWhileUnloading()}. */
+    public boolean consumeMovedWhileUnloading() {
+        boolean moved = movedWhileUnloading;
+        movedWhileUnloading = false;
+        return moved;
+    }
+
+    /** This turn ended by skipping. */
+    public void markSkipped() {
+        skipped = true;
+    }
+
+    /**
+     * Reopen a skipped turn once, so the unit can play again. Returns false if the turn
+     * wasn't skipped or already got its second chance.
+     */
+    public boolean offerSecondChance() {
+        if (!skipped || secondChanceUsed || orderState != OrderState.DONE) {
+            return false;
+        }
+        skipped = false;
+        secondChanceUsed = true;
+        this.unit.clearOrders();
+        this.unit.life().wake();
+        updateOrderState();
+        return true;
     }
 
     public boolean isDone() {

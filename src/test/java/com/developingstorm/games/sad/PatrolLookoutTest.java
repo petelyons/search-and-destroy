@@ -125,4 +125,33 @@ public class PatrolLookoutTest {
 
         assertTrue(human.isReported(tr));
     }
+
+    @Test
+    public void airAndSeaPatrolsIgnoreLandUnits() {
+        // A coastal water hex with an empty land hex beside it
+        Location coast = null;
+        Location land = null;
+        outer:
+        for (int x = 2; x < 48; x++) {
+            for (int y = 2; y < 48; y++) {
+                Location w = Location.get(x, y);
+                if (!game.getBoard().isWater(w) || !game.unitsAtLocation(w).isEmpty()) continue;
+                for (Location n : w.getRing(1)) {
+                    if (game.getBoard().isLand(n) && !game.isCity(n) && game.unitsAtLocation(n).isEmpty()) {
+                        coast = w;
+                        land = n;
+                        break outer;
+                    }
+                }
+            }
+        }
+        assertNotNull(coast);
+        Unit inf = place(Type.INFANTRY, robot, land);
+        Unit dd = place(Type.DESTROYER, human, coast);
+
+        assertSame(inf, PatrolLookout.unreportedEnemyInSight(game, dd), "a sentry still sees it");
+        assertNull(PatrolLookout.patrolSighting(game, dd), "a sea patrol ignores it");
+        Unit ft = place(Type.FIGHTER, human, coast);
+        assertNull(PatrolLookout.patrolSighting(game, ft), "an air patrol ignores it");
+    }
 }

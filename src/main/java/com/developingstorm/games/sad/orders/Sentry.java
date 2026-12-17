@@ -50,8 +50,10 @@ public class Sentry extends Order {
             List<Unit> ul = this.game.unitsBorderingLocation(loc);
             for (Unit u : ul) {
                 if (u.isCarried() == false) {
-                    if (this.unit.canCarry(u)) {
-                        this.unit.addCarried(u);
+                    // Top up the fullest loading transport here first
+                    Unit target = this.unit.fullestLoaderFor(u);
+                    if (target != null && target.canCarry(u)) {
+                        target.addCarried(u);
                     }
                 }
             }

@@ -97,12 +97,12 @@ A transport has three states: **loading**, **unloading**, and **normal**.
 
 - Set to `true` when the Unload order executes
 - Persists across turns
-- Cleared when the transport moves away from coast (no adjacent land hexes) OR when the cargo list becomes empty (`removeCarried()`)
-- Cleared when a human player gives the transport a Sentry order (`AssignOrderCommand` → `Unit.cancelUnloading()`); woken cargo goes back to sentry. Move orders do not clear it.
+- Cleared when the transport moves away from coast (no adjacent land hexes; cargo goes back to sentry) OR when the cargo list becomes empty (`removeCarried()`)
+- Cleared when a human player gives the transport a Sentry order (`AssignOrderCommand` → `Unit.cancelUnloading()`); woken cargo goes back to sentry.
 
 ### Loading Flow
 
-1. **Auto-load at cities** (`Unit.autoLoad()`) - transports/carriers in sentry at a city automatically pick up compatible units that are idle (no orders, sentry, or skip turn)
+1. **Auto-load at cities** (`Unit.autoLoad()`) - transports/carriers in sentry at a city automatically pick up compatible units that are idle (no orders, sentry, or skip turn); each unit goes on the fullest loading carrier there with room (`Unit.fullestLoaderFor`), so one fills before the next. Land units moving onto a hex with transports also board the fullest one
 2. **Auto-load on movement** (`Unit.move()`) - land units moving onto a hex with a friendly transport auto-load; fighters auto-load onto carriers
 3. **Movement resolver** (`MovementResolver.resolveLoad()`) - land units trying to move to water with a transport there get loaded
 
@@ -111,7 +111,9 @@ A transport has three states: **loading**, **unloading**, and **normal**.
 - **AI players**: `Unit.unload()` bulk-moves all carried units to adjacent valid hexes
 - **Human players**: `wakeDisembarkableUnits()` wakes carried units one at a time. The player is prompted to move each unit individually (or sentry it to stay aboard).
 - A carried unit is only woken if `canDisembark()` returns true — there must be at least one adjacent hex that is travelable for that unit type AND passes `canPlaceUnit()` stacking rules.
-- Wake checks happen at: start of turn (`beginTurn()`), and after each transport move step (`Unit.move()`)
+- Wake checks happen at: start of turn (`beginTurn()`), when the Unload order executes, and once the transport's turn is over if it moved along the coast while unloading (not after each step)
+- Cargo plays before its transport: `Player.unplayedUnits()` holds the transport back while any cargo still awaits a disembark decision, and lists cargo longest move range first (armor before infantry)
+- Skipping a carried unit skips only that unit. Once the transport's turn is over and the rest of its cargo has played, skipped cargo with moves left gets one more chance if the transport is still unloading (`UnitTurnState.offerSecondChance`)
 
 ## Combat
 
@@ -129,13 +131,16 @@ A transport has three states: **loading**, **unloading**, and **normal**.
 - **Bombers** can attack enemy cities (sets back production) but cannot capture
 
 ### Bombardment
+- Battleships and cruisers only (unit menu Bombard..., `AttackMode`), against an enemy land unit the player can see
 - One-way attack, no return fire
 - Multiple shots with 50% hit chance each
+- `orders.Attack`: a target farther than one hex is approached first (stopping short of enemies, keeping the order across turns); it fires once adjacent with moves left and uses the rest of the turn
 
 ## Cities
 
 - Cities produce one unit type at a time, taking `Type.getCost()` turns
 - Cities have **edicts** (standing orders): auto-route units, air patrol, auto-sentry
+- City path arrows (and the arrow while picking a path) show the path's length in hexes (`Game.travelDistance`, units ignored; air is straight-line)
 - **Air Patrol** (`edicts.AirPatrol`): keeps up to 2 of the city's idle fighters/bombers on patrol loops (city → two waypoints → city) planned by `AirPatrolRoute`: waypoints over water, the loop fits one tank, the second loop keeps away from the first. Planes out on the loop or stopped to report count toward the 2 (the `Patrol` remembers its `homeCity`). Unchecking it sends the planes home (sentry if already in the city)
 - Cities repair (+1 hit) and refuel units that enter them
 - `bombCity()` resets production progress
@@ -186,8 +191,8 @@ The game runs on its own thread. When it needs human input, it enters `AWAITING_
 3. **Commands** (`...commands`) - GameCommand pattern for thread-safe UI-to-game communication (AssignOrderCommand, ResumeGameCommand, etc.)
 4. **Controller** (`...controller`) - GameController (writes, queued to game thread) + GameQueryService (reads, any thread)
 5. **Events** (`...events`) - GameEventBus with ~20 event types, CopyOnWriteArrayList for thread safety, marshalled to EDT
-6. **AI** (`...brain`) - RobotBrain -> General -> type-specific Captains (InfantryCaptain, TransportCaptain, etc.) + Battleplan + OperationsCoordinator
-7. **UI** - JavaFX (`...fx`) with MapCanvasModeManager + mode strategy pattern. Swing UI (`...ui`) is legacy.
+6. **AI** (`...brain`) - RobotBrain -> General -> type-specific Captains (InfantryCaptain, TransportCaptain, etc.) + Battleplan + OperationsCoordinator. Production (`Battleplan.productionChoice`): a city builds only land units (infantry, an armor per two infantry) until its continent is fully explored and every city on it is the robot's (`isContinentConquered`: also false while an enemy land unit is seen on it); only then sea or air units. If the continent becomes contested again (a city lost, an enemy landing), cities there building sea or air units switch to land units at once (`RobotBrain.startNewTurn`). Every port building transports on a continent with more than one city is paired (`ProductionPair`, rebuilt each turn) with a feeder: the nearest free inland city of the robot's there, else another port not building transports. The feeder builds only land units (switching at once) and each unit it builds is staged straight to the port (`LandCaptain`, STAGE commitment)
+7. **UI** - JavaFX (`...fx`) with MapCanvasModeManager + mode strategy pattern. Swing UI (`...ui`) is legacy. The right sidebar has a mini map (`fx.MiniMap`): explored terrain only (everything with no human), no units, a box for the map view; click or drag to recentre. Continents are coloured by city control (`fx.ContinentControl`): owner's colour if they hold every city, a lighter shade if some are unowned, diagonal bands of the owners' colours if two or more players hold cities there
 
 ### Human vs AI Player
 
@@ -214,6 +219,7 @@ mvn clean test       # Build + run all tests (42 tests)
 - `Patrol` is a type of order that instructs a unit to move between a set of waypoints. If the waypoints complete a loop, the unit should continue patrolling indefinitely.  If the waypoints do not complete a loop, the unit should reverse direction when reaching the end.
 - An aircraft keeps its patrol when it lands in its own city (other orders end there); landing ends its turn and it refuels.
 - An aircraft starts or continues a leg only if its fuel covers the leg plus the trip from the waypoint to the nearest friendly city; otherwise it heads home and resumes after refuelling. A leg out of range on a full tank cancels the patrol.
+- A human patrol stops to report unreported enemies in sight (`PatrolLookout.patrolSighting`); air and sea patrols ignore land units
 - The map marks every unit on a patrol with a looping arrow at the top left: cyan while patrolling, amber when stopped to report.
 
 ### Escorts

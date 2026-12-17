@@ -18,13 +18,9 @@ public class SkipTurn extends Order {
     }
 
     public OrderResponse executeInternal() {
-        // If this unit is on a transport, skip all other carried units too
-        if (this.unit.isCarried() && this.unit.onboard != null) {
-            for (Unit sibling : this.unit.onboard.carries) {
-                if (sibling != this.unit && !sibling.turn().isDone()) {
-                    sibling.turn().completeTurn();
-                }
-            }
+        // Cargo that skips unloading gets another chance once its transport's turn ends
+        if (this.unit.isCarried()) {
+            this.unit.turn().markSkipped();
         }
         return new OrderResponse(ResponseCode.TURN_COMPLETE, this, null);
     }

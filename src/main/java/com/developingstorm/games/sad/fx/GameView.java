@@ -43,6 +43,7 @@ public class GameView extends BorderPane {
     private Label turnLabel;
     private UnitInfoPanel unitInfoPanel;
     private ReportsPanel reportsPanel;
+    private MiniMap miniMap;
     private final SightingPulses sightingPulses = new SightingPulses();
     private javafx.scene.control.ScrollPane scrollPane;
     private GameMenuBar menuBar;
@@ -145,9 +146,14 @@ public class GameView extends BorderPane {
         );
         VBox.setVgrow(reportsPanel, Priority.ALWAYS);
 
+        // Mini map: the world, continents coloured by control, with the view's box
+        miniMap = new MiniMap(game, scrollPane, mapCanvas, 230);
+        javafx.scene.layout.StackPane miniMapBox = new javafx.scene.layout.StackPane(miniMap);
+        miniMapBox.setStyle("-fx-background-color: #2b2b2b; -fx-padding: 10;");
+
         rightSidebar
             .getChildren()
-            .addAll(turnLabel, unitInfoPanel, reportsPanel);
+            .addAll(turnLabel, miniMapBox, unitInfoPanel, reportsPanel);
         setRight(rightSidebar);
 
         // Set some styling
@@ -291,6 +297,9 @@ public class GameView extends BorderPane {
                 mapCanvas.refresh();
                 break;
         }
+
+        // Ownership and exploration may have changed
+        miniMap.redraw();
 
         // Always update status
         updateStatus();
