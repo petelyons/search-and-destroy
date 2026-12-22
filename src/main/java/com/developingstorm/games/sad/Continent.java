@@ -66,6 +66,14 @@ public class Continent {
         return this.cities.size();
     }
 
+    /** Re-read this continent's cities from the board, after the board's cities were replaced. */
+    void recalcCities() {
+        this.cities.clear();
+        this.coastalCities.clear();
+        this.inlandCities.clear();
+        calcCities();
+    }
+
     private void calcCities() {
         for (Location loc : this.locations) {
             City c = this.board.getCity(loc);

@@ -50,6 +50,9 @@ class MovementResolver {
                     );
                 }
                 t.addCarried(u);
+                if (t.isCarrier()) {
+                    u.life().fuel(); // a carrier refuels its planes like a city
+                }
                 // Unit is now loaded and in sentry mode - complete its turn
                 return ResponseCode.ORDER_AND_TURN_COMPLETE;
             }

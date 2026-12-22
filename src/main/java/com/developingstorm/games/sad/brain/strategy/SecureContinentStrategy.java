@@ -18,7 +18,6 @@ import com.developingstorm.games.sad.brain.StrategyMemory;
 public class SecureContinentStrategy extends ContinentStrategy {
 
     // Maintain minimal garrison: 1 infantry per 2 cities
-    private static final double GARRISON_RATIO = 0.5;
 
     public SecureContinentStrategy(
         Continent continent,
@@ -37,7 +36,7 @@ public class SecureContinentStrategy extends ContinentStrategy {
     public Type getProductionPriority(City city) {
         int garrisonCount = countGarrisonUnits();
         int requiredGarrison = (int) Math.ceil(
-            continent.getCities().size() * GARRISON_RATIO
+            continent.getCities().size() * battleplan.tune(com.developingstorm.games.sad.brain.Tuning.GARRISON_RATIO)
         );
 
         // Build minimal garrison first
@@ -46,7 +45,7 @@ public class SecureContinentStrategy extends ContinentStrategy {
         }
 
         // Then focus on transports for exporting units
-        if (city.isCoastal() && countTransports() < 2) {
+        if (city.isCoastal() && countTransports() < battleplan.tuneInt(com.developingstorm.games.sad.brain.Tuning.SECURE_TRANSPORTS)) {
             return Type.TRANSPORT;
         }
 
@@ -61,7 +60,7 @@ public class SecureContinentStrategy extends ContinentStrategy {
         if (unit.isInfantry() || unit.isArmour()) {
             int garrisonCount = countGarrisonUnits();
             int requiredGarrison = (int) Math.ceil(
-                continent.getCities().size() * GARRISON_RATIO
+                continent.getCities().size() * battleplan.tune(com.developingstorm.games.sad.brain.Tuning.GARRISON_RATIO)
             );
 
             return garrisonCount > requiredGarrison
@@ -77,7 +76,7 @@ public class SecureContinentStrategy extends ContinentStrategy {
     public boolean shouldExportUnits() {
         int garrisonCount = countGarrisonUnits();
         int requiredGarrison = (int) Math.ceil(
-            continent.getCities().size() * GARRISON_RATIO
+            continent.getCities().size() * battleplan.tune(com.developingstorm.games.sad.brain.Tuning.GARRISON_RATIO)
         );
         return garrisonCount > requiredGarrison;
     }

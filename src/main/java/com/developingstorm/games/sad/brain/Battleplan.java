@@ -265,12 +265,64 @@ public class Battleplan {
         return targets;
     }
 
+    /**
+     * Where loaded transports put troops ashore: the coast of continents with cities to take,
+     * and of land we have sighted but not explored and hold no city on (the troops explore
+     * it). Only water hexes next to a free, non-city land hex count, so cargo can get off.
+     */
     private Set<Location> calcExpandUnloadingLocations() {
-        Set<Location> unloadingPoints = new HashSet<Location>();
-        if (!this.targetContinents.isEmpty()) {
-            return coastline(this.targetContinents);
+        Set<Continent> conts = new HashSet<>(this.targetContinents);
+        for (Continent c : this.board.getContinents()) {
+            if (conts.contains(c) || c.getLocations().size() < tuneInt(Tuning.MIN_EXPLORE_LANDING_SIZE)
+                    || ownsCityOn(c)) {
+                continue;
+            }
+            boolean seen = false;
+            boolean unexplored = false;
+            for (Location l : c.getLocations()) {
+                if (this.player.isExplored(l)) {
+                    seen = true;
+                } else {
+                    unexplored = true;
+                }
+                if (seen && unexplored) {
+                    conts.add(c);
+                    break;
+                }
+            }
         }
-        return unloadingPoints;
+        Set<Location> points = new HashSet<>();
+        for (Location w : coastline(conts)) {
+            if (hasFreeLanding(w)) {
+                points.add(w);
+            }
+        }
+        return points;
+    }
+
+    private boolean ownsCityOn(Continent c) {
+        for (City city : c.getCities()) {
+            if (city.getOwner() == this.player) {
+                return true;
+            }
+        }
+        return false;
+    }
+
+    /** The water hex is free of other players' units and touches an empty, non-city land hex. */
+    private boolean hasFreeLanding(Location w) {
+        for (Unit u : this.game.unitsAtLocation(w)) {
+            if (u.getOwner() != this.player) {
+                return false;
+            }
+        }
+        for (Location n : w.getRing(1)) {
+            if (this.board.onBoard(n) && this.board.isLand(n) && !this.board.isCity(n)
+                    && this.game.unitsAtLocation(n).isEmpty()) {
+                return true;
+            }
+        }
+        return false;
     }
 
     /**
@@ -297,56 +349,90 @@ public class Battleplan {
 
     /**
      * Every land hex of the continent is explored, every city on it is ours, and no enemy
-     * land unit is seen on it. A lost city or a landing makes it contested again.
+     * land unit is seen on it.
      */
     public boolean isContinentConquered(Continent cont) {
+        return !hasLandWorkLeft(cont) && !isContested(cont);
+    }
+
+    /** Unexplored land or an unowned city is left on the continent: a job for land units. */
+    public boolean hasLandWorkLeft(Continent cont) {
         if (cont == null) {
-            return true;
-        }
-        if (this.player.seesEnemyLandUnitOn(cont)) {
             return false;
         }
         for (City c : cont.getCities()) {
-            if (c.getOwner() != this.player) {
-                return false;
+            if (c.getOwner() == null) {
+                return true;
             }
         }
         for (Location l : cont.getLocations()) {
             if (!this.player.isExplored(l)) {
-                return false;
+                return true;
             }
         }
-        return true;
+        return false;
     }
 
-    /** Infantry to take cities, with an armor for every two infantry to explore and fight. */
-    private Type landProductionChoice(City c) {
-        if (isEarlyExpansion()) {
-            return Type.INFANTRY;
+    /** An enemy holds a city on the continent or has a land unit seen on it. */
+    public boolean isContested(Continent cont) {
+        if (cont == null) {
+            return false;
         }
-        UnitStats stats = c.getContinentStats();
-        stats.decrementProduction(c.getProduction());
-        int infantry = stats.getCount(Type.INFANTRY) + stats.getProduction(Type.INFANTRY);
-        int armor = stats.getCount(Type.ARMOR) + stats.getProduction(Type.ARMOR);
-        return infantry >= 2 * (armor + 1) ? Type.ARMOR : Type.INFANTRY;
-    }
-
-    /** Cities to hold before the robot builds anything but infantry and transports. */
-    public static final int EARLY_EXPANSION_CITIES = 6;
-
-    /** The opening: fewer than {@link #EARLY_EXPANSION_CITIES} cities held. */
-    public boolean isEarlyExpansion() {
-        return this.player.getCities().size() < EARLY_EXPANSION_CITIES;
+        if (this.player.seesEnemyLandUnitOn(cont)) {
+            return true;
+        }
+        for (City c : cont.getCities()) {
+            if (c.getOwner() != null && c.getOwner() != this.player) {
+                return true;
+            }
+        }
+        return false;
     }
 
     /**
-     * Opening production on a conquered continent: a port builds a transport while there are
-     * fewer than one per six infantry (counting ones being built), otherwise infantry.
+     * Somewhere to expand by sea: an unowned city we know of on a continent no enemy holds a
+     * city on, or unexplored map left to find one.
      */
-    private Type earlyProductionChoice(City c) {
-        if (!c.isCoastal()) {
-            return Type.INFANTRY;
+    public boolean hasExpansionSpace(Continent home) {
+        for (City c : this.board.getCities()) {
+            if (c.getOwner() == null && c.getContinent() != home
+                    && this.player.isExplored(c.getLocation())
+                    && !enemyHoldsCityOn(c.getContinent())) {
+                return true;
+            }
         }
+        for (int x = 0; x < this.board.getWidth(); x++) {
+            for (int y = 0; y < this.board.getHeight(); y++) {
+                if (!this.player.isExplored(Location.get(x, y))) {
+                    return true;
+                }
+            }
+        }
+        return false;
+    }
+
+    private boolean enemyHoldsCityOn(Continent cont) {
+        for (City c : cont.getCities()) {
+            if (c.getOwner() != null && c.getOwner() != this.player) {
+                return true;
+            }
+        }
+        return false;
+    }
+
+    /**
+     * A contested continent: hold the ground with land units, but a port keeps building
+     * transports while there is uncontested space to expand into, so the army can get out.
+     */
+    private Type contestedProductionChoice(City c) {
+        if (c.isCoastal() && hasExpansionSpace(c.getContinent()) && needsTransport(c)) {
+            return Type.TRANSPORT;
+        }
+        return landProductionChoice(c);
+    }
+
+    /** Fewer than one transport per six infantry, counting ones other cities are building. */
+    private boolean needsTransport(City c) {
         int infantry = 0;
         int transports = 0;
         for (Unit u : this.player.getUnits()) {
@@ -358,20 +444,62 @@ public class Battleplan {
             if (other.getProduction() == Type.INFANTRY) infantry++;
             if (other.getProduction() == Type.TRANSPORT) transports++;
         }
-        return transports < 1 + infantry / 6 ? Type.TRANSPORT : Type.INFANTRY;
+        return transports < 1 + infantry / Math.max(1, tuneInt(Tuning.TRANSPORT_BUILD_RATIO));
+    }
+
+    /** Infantry to take cities, with an armor for every two infantry to explore and fight. */
+    private Type landProductionChoice(City c) {
+        if (isEarlyExpansion()) {
+            return Type.INFANTRY;
+        }
+        UnitStats stats = c.getContinentStats();
+        stats.decrementProduction(c.getProduction());
+        int infantry = stats.getCount(Type.INFANTRY) + stats.getProduction(Type.INFANTRY);
+        int armor = stats.getCount(Type.ARMOR) + stats.getProduction(Type.ARMOR);
+        return infantry >= tune(Tuning.INFANTRY_PER_ARMOR) * (armor + 1) ? Type.ARMOR : Type.INFANTRY;
+    }
+
+    /** A tuning value from this player's configuration (the default without one). */
+    public double tune(Tuning t) {
+        return this.config == null ? t.getDefault() : this.config.tune(t);
+    }
+
+    public int tuneInt(Tuning t) {
+        return (int) Math.round(tune(t));
+    }
+
+    /** The opening: fewer than {@link Tuning#EARLY_EXPANSION_CITIES} cities held. */
+    public boolean isEarlyExpansion() {
+        return this.player.getCities().size() < tuneInt(Tuning.EARLY_EXPANSION_CITIES);
+    }
+
+    /**
+     * Opening production on a conquered continent: a port builds a transport while there are
+     * fewer than one per six infantry (counting ones being built), otherwise infantry.
+     */
+    private Type earlyProductionChoice(City c) {
+        if (!c.isCoastal()) {
+            return Type.INFANTRY;
+        }
+        return needsTransport(c) ? Type.TRANSPORT : Type.INFANTRY;
     }
 
     /**
      * The city's current build breaks a production rule and should be replaced now: sea or
-     * air on a contested continent or in a feeder, or anything but infantry and transports
-     * during the opening.
+     * air while the continent still has land work or in a feeder; on a contested continent
+     * anything but land units and a port's transports (a transport under way is kept, so
+     * the army can still get out); anything but infantry and transports during the opening.
      */
     public boolean mustRechoose(City c) {
         Type p = c.getProduction();
         if (p == null) {
             return false;
         }
-        if (p.getTravel() != Travel.LAND && (!isContinentConquered(c.getContinent()) || isFeeder(c))) {
+        Continent cont = c.getContinent();
+        if (p.getTravel() != Travel.LAND && (hasLandWorkLeft(cont) || isFeeder(c))) {
+            return true;
+        }
+        if (isContested(cont) && p.getTravel() != Travel.LAND && p != Type.TRANSPORT) {
             return true;
         }
         return isEarlyExpansion() && p != Type.INFANTRY && p != Type.TRANSPORT;
@@ -423,7 +551,7 @@ public class Battleplan {
         int armor = stats.getProduction(Type.ARMOR);
         int transports = stats.getProduction(Type.TRANSPORT);
 
-        if (this.us.getCount(Type.INFANTRY) < 6) {
+        if (this.us.getCount(Type.INFANTRY) < tuneInt(Tuning.COASTAL_MIN_INFANTRY)) {
             return Type.INFANTRY;
         }
 
@@ -441,27 +569,27 @@ public class Battleplan {
     }
 
     private Type percentageCoastalChoice(City c) {
-        if (
-            this.us.getPercentage(Type.DESTROYER) < 0.075
-        ) return Type.DESTROYER;
-        if (
-            this.us.getPercentage(Type.SUBMARINE) < 0.075
-        ) return Type.SUBMARINE;
-        if (this.us.getPercentage(Type.CRUISER) < 0.05) return Type.CRUISER;
-        if (this.us.getPercentage(Type.CARRIER) < 0.05) return Type.CARRIER;
-        if (
-            this.us.getPercentage(Type.BATTLESHIP) < 0.05
-        ) return Type.BATTLESHIP;
+        if (this.us.getPercentage(Type.DESTROYER) < tune(Tuning.DESTROYER_SHARE)) return Type.DESTROYER;
+        if (this.us.getPercentage(Type.SUBMARINE) < tune(Tuning.SUBMARINE_SHARE)) return Type.SUBMARINE;
+        if (this.us.getPercentage(Type.CRUISER) < tune(Tuning.CRUISER_SHARE)) return Type.CRUISER;
+        if (this.us.getPercentage(Type.CARRIER) < tune(Tuning.CARRIER_SHARE)) return Type.CARRIER;
+        if (this.us.getPercentage(Type.BATTLESHIP) < tune(Tuning.BATTLESHIP_SHARE)) return Type.BATTLESHIP;
         return Type.SUBMARINE;
     }
 
     public Type productionChoice(City city) {
         Continent cont = city.getContinent();
 
-        // PRIORITY 0: Land units only until the home continent is explored and all its
-        // cities are ours. No sea or air units before then.
-        if (!isContinentConquered(cont)) {
+        // PRIORITY 0: Land units only while the continent has unexplored land or unowned
+        // cities. No sea or air units before then.
+        if (hasLandWorkLeft(cont)) {
             return landProductionChoice(city);
+        }
+
+        // PRIORITY 0b: Contested (an enemy city or landing): land units to hold, and ports
+        // build transports to expand into uncontested space
+        if (isContested(cont)) {
+            return contestedProductionChoice(city);
         }
 
         // PRIORITY 1: A city feeding a transport port builds land units for it
@@ -483,7 +611,7 @@ public class Battleplan {
         // Check if this city is under immediate threat
         double threatLevel = threatMap.getThreatLevel(city.getLocation());
         boolean underThreat =
-            threatLevel > 3.0 || threatMap.isThreatenedCity(city.getLocation());
+            threatLevel > tune(Tuning.EMERGENCY_THREAT_LEVEL) || threatMap.isThreatenedCity(city.getLocation());
 
         // Emergency production under threat: prioritize defensive units
         if (underThreat) {

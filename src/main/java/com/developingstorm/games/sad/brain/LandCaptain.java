@@ -15,9 +15,6 @@ import com.developingstorm.games.sad.util.Log;
  */
 public class LandCaptain extends UnitCaptain<Unit> {
 
-    /** Enemy distance at which a land unit drops what it is doing to defend. */
-    private static final int ENGAGE_RADIUS = 3;
-
     public LandCaptain(General gen, Battleplan plan) {
         super(gen, plan);
     }
@@ -143,7 +140,7 @@ public class LandCaptain extends UnitCaptain<Unit> {
         }
         if (CommitmentKind.DEFEND.outranks(c.kind) && canDefend(u) && shouldDefend(u)) {
             Unit enemy = plan.getThreatMap().getClosestEnemy(u.getLocation());
-            if (enemy != null && u.getLocation().distance(enemy.getLocation()) <= ENGAGE_RADIUS) {
+            if (enemy != null && u.getLocation().distance(enemy.getLocation()) <= plan.tuneInt(Tuning.ENGAGE_RADIUS)) {
                 return "defense";
             }
         }

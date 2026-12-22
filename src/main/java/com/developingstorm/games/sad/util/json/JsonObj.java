@@ -36,6 +36,12 @@ public class JsonObj {
         return (Long) get(key);
     }
 
+    /** A numeric value however the parser stored it (Long or Double), or null. */
+    public Number getNumber(String key) {
+        Object value = get(key);
+        return value instanceof Number n ? n : null;
+    }
+
     public Double getDouble(String key) {
         return (Double) get(key);
     }

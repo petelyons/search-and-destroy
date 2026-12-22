@@ -113,6 +113,10 @@ public class Board extends HexBoard {
         for (City city : this.cities) {
             this.ctoks.put(city.getLocation(), city);
         }
+        // Continents list their cities too: drop the ones replaced (e.g. by a loaded save)
+        for (Continent cont : this.continents) {
+            cont.recalcCities();
+        }
     }
 
     private City getCity(int x) {

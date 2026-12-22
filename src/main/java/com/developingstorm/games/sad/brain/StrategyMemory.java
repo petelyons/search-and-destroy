@@ -159,9 +159,15 @@ public class StrategyMemory {
                 liveEscorts >= this.requiredEscorts);
         }
 
-        public boolean isStale(int currentTurn) {
-            // Operation is stale if stuck in same phase for >20 turns
-            return (currentTurn - this.turnLastAdvanced) > 20;
+        /**
+         * Stuck in its phase too long. Gathering forces gives up sooner ({@code gatherLimit}):
+         * transports sit idle at the rally point meanwhile.
+         */
+        public boolean isStale(int currentTurn, int gatherLimit, int laterLimit) {
+            boolean gathering = this.phase == OperationPhase.PLANNING
+                || this.phase == OperationPhase.PREPARING
+                || this.phase == OperationPhase.LOADING;
+            return (currentTurn - this.turnLastAdvanced) > (gathering ? gatherLimit : laterLimit);
         }
 
         public void advancePhase(OperationPhase newPhase, int currentTurn) {

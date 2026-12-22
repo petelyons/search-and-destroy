@@ -38,6 +38,24 @@ public class GameStateSerializerTest {
     }
 
     @Test
+    public void loadedContinentsListTheLoadedCities() throws Exception {
+        URL saveFileUrl = getClass().getResource("/saves/test_save_v1.2.json");
+        Game loaded = serializer.loadGame(new File(saveFileUrl.toURI()), mockContext);
+
+        List<City> boardCities = loaded.getBoard().getCities();
+        int total = 0;
+        for (com.developingstorm.games.sad.Continent cont : loaded.getBoard().getContinents()) {
+            for (City c : cont.getCities()) {
+                assertTrue(boardCities.stream().anyMatch(b -> b == c),
+                    "continent " + cont + " lists a city not on the board: " + c);
+                total++;
+            }
+        }
+        assertEquals(boardCities.size(), total, "every board city belongs to one continent");
+        assertTrue(boardCities.stream().anyMatch(c -> c.getOwner() != null));
+    }
+
+    @Test
     public void testLoadRealSaveFile_v1_2() throws Exception {
         // Load the real save file from test resources
         URL saveFileUrl = getClass().getResource("/saves/test_save_v1.2.json");

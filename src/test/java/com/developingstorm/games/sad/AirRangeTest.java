@@ -138,4 +138,54 @@ public class AirRangeTest {
         assertFalse(f.getOrder() instanceof Move);
         assertTrue(b.getOrder() instanceof Move);
     }
+
+    /** A fighter on its last fuel, with as many moves as fuel left. */
+    private Unit lastFuel(Location at, int fuel) {
+        Unit f = place(Type.FIGHTER, at);
+        while (f.life().getFuel() > fuel) {
+            if (f.life().movesLeft() == 0) {
+                f.life().resetForTurn();
+            }
+            f.life().move();
+        }
+        return f;
+    }
+
+    @Test
+    public void aPlaneThatCannotReachAHavenMayStillMakeItsLastMove() {
+        Unit f = lastFuel(sea, 1); // open water: no city or carrier next to it
+        Location next = away(sea, 1);
+        assertEquals(AirRange.Reach.OUT_OF_RANGE, AirRange.reach(game, f, next));
+        assertTrue(AirRange.canReach(game, f, next), "lost anyway: may still move or attack");
+    }
+
+    @Test
+    public void aPlaneThatCanStillLandMayNotFlyOffToCrash() {
+        Unit f = lastFuel(sea, 2);
+        Unit carrier = place(Type.CARRIER, away(sea, 2));
+        Location other = null;
+        for (Location l : sea.getRing(2)) {
+            if (l.distance(carrier.getLocation()) > 1) {
+                other = l;
+                break;
+            }
+        }
+        assertEquals(AirRange.Reach.OK, AirRange.reach(game, f, carrier.getLocation()));
+        assertFalse(AirRange.canReach(game, f, other));
+    }
+
+    @Test
+    public void landingOnACarrierOnTheLastFuelRefuels() {
+        Unit f = lastFuel(sea, 1);
+        Location next = away(sea, 1);
+        Unit carrier = place(Type.CARRIER, next);
+        assertEquals(AirRange.Reach.OK, AirRange.reach(game, f, next));
+
+        f.orderMove(next);
+        f.turn().attemptTurn();
+
+        assertFalse(f.isDead());
+        assertSame(carrier, f.onboard);
+        assertEquals(f.life().getMaxFuel(), f.life().getFuel());
+    }
 }

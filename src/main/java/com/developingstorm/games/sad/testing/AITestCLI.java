@@ -76,6 +76,9 @@ public class AITestCLI {
                     }
                     handleCreateBaseline(args[1]);
                     break;
+                case "sweep":
+                    TuningSweep.run(args);
+                    break;
                 case "metrics":
                     handleMetrics(args);
                     break;
@@ -288,7 +291,7 @@ public class AITestCLI {
     /**
      * Load a map by name.
      */
-    private static HexBoardMap loadMap(String mapName) throws Exception {
+    static HexBoardMap loadMap(String mapName) throws Exception {
         // Try to load from resources
         try {
             return HexBoardMap.loadMapAsResource(
@@ -324,7 +327,7 @@ public class AITestCLI {
     /**
      * Create a hex board context.
      */
-    private static HexBoardContext createContext(HexBoardMap map) {
+    static HexBoardContext createContext(HexBoardMap map) {
         return new HexBoardContext() {
             @Override
             public int getPrototypeHex() {
@@ -400,6 +403,11 @@ public class AITestCLI {
         System.out.println("Commands:");
         System.out.println("  list");
         System.out.println("      List all available AI configurations");
+        System.out.println();
+        System.out.println("  sweep --param NAME|all [--values a,b,c] [--games N] [--turn-limit T] [--map M] [--seed S]");
+        System.out.println("      Play robots with a Tuning value against default robots, both sides of each");
+        System.out.println("      seeded map, and compare city share at the end. Without --values: x0.5, x1, x1.5");
+        System.out.println("      Example: sweep --param EARLY_EXPANSION_CITIES --values 3,6,9 --games 6");
         System.out.println();
         System.out.println("  metrics [--games N] [--turn-limit T] [--map M] [--seed S] [--out f.json] [--compare base.json]");
         System.out.println("      Run seeded AI-vs-AI games and report behavior metrics");

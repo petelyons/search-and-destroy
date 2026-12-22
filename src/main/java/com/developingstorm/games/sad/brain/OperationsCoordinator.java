@@ -33,7 +33,6 @@ public class OperationsCoordinator {
     private Map<Long, InvasionPlan> unitAssignments;
 
     // Maximum simultaneous operations
-    private static final int MAX_OPERATIONS = 3;
 
     // Turn counter
     private int currentTurn;
@@ -223,7 +222,8 @@ public class OperationsCoordinator {
     private void abortStaleOperations() {
         for (InvasionPlan op : memory.getActiveInvasions()) {
             if (
-                op.isStale(currentTurn) && op.phase != OperationPhase.COMPLETED
+                op.isStale(currentTurn, battleplan.tuneInt(Tuning.OP_GATHER_STALE_TURNS),
+                    battleplan.tuneInt(Tuning.OP_STALE_TURNS)) && op.phase != OperationPhase.COMPLETED
             ) {
                 Log.warn(
                     "Aborting stale operation for " +
@@ -252,8 +252,9 @@ public class OperationsCoordinator {
             }
         }
 
-        if (activeOps >= MAX_OPERATIONS) {
-            Log.debug("At max operations capacity (" + MAX_OPERATIONS + ")");
+        int maxOperations = battleplan.tuneInt(Tuning.MAX_OPERATIONS);
+        if (activeOps >= maxOperations) {
+            Log.debug("At max operations capacity (" + maxOperations + ")");
             return; // At capacity
         }
 
@@ -270,7 +271,7 @@ public class OperationsCoordinator {
         );
 
         for (CityTarget target : targets) {
-            if (activeOps >= MAX_OPERATIONS) {
+            if (activeOps >= maxOperations) {
                 break;
             }
 
@@ -496,17 +497,17 @@ public class OperationsCoordinator {
                 return unit.newSentryOrder();
             case LANDING:
                 if (unit.isTransport()) {
-                    // Transports unload cargo
-                    // The transport's own captain will handle unloading via atUnloadPoint() check
-                    return unit.newSentryOrder();
+                    // The transport's own captain unloads (atUnloadPoint), or moves on if the
+                    // cargo can't get ashore here
+                    return null;
                 } else if (
                     (unit.isInfantry() || unit.isArmour()) && !unit.isCarried()
                 ) {
                     // Cargo that's been unloaded moves toward target city
                     return unit.newMoveOrder(operation.targetCity);
                 } else {
-                    // Still on transport, wait
-                    return unit.newSentryOrder();
+                    // Still aboard: let the land captain disembark it once the transport unloads
+                    return null;
                 }
             case EXECUTING:
                 // All ground units move toward target city

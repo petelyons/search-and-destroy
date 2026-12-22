@@ -681,6 +681,9 @@ public abstract class Unit {
             throw new SaDException("Cannot load unit: " + u);
         }
         addCarried(u);
+        if (isCarrier()) {
+            u.life().fuel(); // a carrier refuels its planes like a city
+        }
     }
 
     public void addCarried(Unit u) {
@@ -886,6 +889,8 @@ public abstract class Unit {
     public void repairAndRefuel() {
         if (this.game.isCity(this.loc)) {
             this.life.repair();
+            this.life.fuel();
+        } else if (this.onboard != null && this.onboard.isCarrier()) {
             this.life.fuel();
         }
     }

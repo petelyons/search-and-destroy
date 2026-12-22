@@ -179,6 +179,17 @@ public class AIConfigurationLoader {
             }
         }
 
+        // Tuning table overrides, keyed by Tuning name
+        JsonObj tuningObj = root.getObj("tuning");
+        if (tuningObj != null) {
+            for (String key : tuningObj.keySet()) {
+                Number v = tuningObj.getNumber(key);
+                if (v != null) {
+                    config.setTuning(Tuning.valueOf(key), v.doubleValue());
+                }
+            }
+        }
+
         return config;
     }
 
@@ -291,6 +302,14 @@ public class AIConfigurationLoader {
         tactical.put("defensiveDistance", config.getDefensiveDistance());
         tactical.put("scoutingRange", config.getScoutingRange());
         root.put("tactical", tactical);
+
+        if (!config.getTuningOverrides().isEmpty()) {
+            JsonObj tuningObj = new JsonObj();
+            for (java.util.Map.Entry<Tuning, Double> e : config.getTuningOverrides().entrySet()) {
+                tuningObj.put(e.getKey().name(), e.getValue());
+            }
+            root.put("tuning", tuningObj);
+        }
 
         // Format and write
         String json = JsonFormatter.format(root);

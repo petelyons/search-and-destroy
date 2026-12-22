@@ -69,10 +69,19 @@ public class HomeContinentFirstTest {
         }
     }
 
+    /** Past the opening: hold enough cities elsewhere. */
+    private void endOpening() {
+        for (City c : game.getBoard().getCities()) {
+            if (a.getCities().size() >= Tuning.EARLY_EXPANSION_CITIES.getDefault()) break;
+            if (c.getOwner() == null && c.getContinent() != home.getContinent()) c.setOwner(a);
+        }
+    }
+
     @Test
-    public void losingACityRevertsToLandProduction() {
+    public void losingACityDropsShipsButThePortBuildsTransportsToGetOut() {
         org.junit.jupiter.api.Assumptions.assumeTrue(home.getContinent().getCities().size() > 1);
         conquerHome();
+        endOpening();
         home.produce(Type.DESTROYER);
         brain.startNewTurn();
         assertEquals(Type.DESTROYER, home.getProduction());
@@ -82,7 +91,8 @@ public class HomeContinentFirstTest {
         brain.startNewTurn();
 
         assertFalse(brain.getBattleplan().isContinentConquered(home.getContinent()));
-        assertEquals(Travel.LAND, home.getProduction().getTravel());
+        assertTrue(brain.getBattleplan().isContested(home.getContinent()));
+        assertEquals(Type.TRANSPORT, home.getProduction(), "the port builds a way out");
     }
 
     @Test
@@ -101,6 +111,24 @@ public class HomeContinentFirstTest {
         a.startNewTurn();
 
         assertFalse(brain.getBattleplan().isContinentConquered(home.getContinent()));
+        assertTrue(brain.getBattleplan().isContested(home.getContinent()));
+        assertEquals(Type.TRANSPORT, home.getProduction(), "the port builds a way out");
+
+        // A transport under way is kept while the enemy is there
+        brain.startNewTurn();
+        assertEquals(Type.TRANSPORT, home.getProduction());
+    }
+
+    @Test
+    public void unownedCitiesLeftMeansLandOnly() {
+        org.junit.jupiter.api.Assumptions.assumeTrue(home.getContinent().getCities().size() > 1);
+        for (Location l : home.getContinent().getLocations()) {
+            a.markExploredDirect(l);
+        }
+        org.junit.jupiter.api.Assumptions.assumeTrue(home.getContinent().getCities().stream()
+            .anyMatch(c -> c.getOwner() == null));
+        home.produce(Type.TRANSPORT);
+        brain.startNewTurn();
         assertEquals(Travel.LAND, home.getProduction().getTravel());
     }
 
@@ -123,7 +151,7 @@ public class HomeContinentFirstTest {
         for (Location l : small.getLocations()) {
             a.markExploredDirect(l);
         }
-        org.junit.jupiter.api.Assumptions.assumeTrue(a.getCities().size() < 6);
+        org.junit.jupiter.api.Assumptions.assumeTrue(a.getCities().size() < 12);
         City port = small.coastalCities().get(0);
         port.produce(Type.DESTROYER);
         brain.startNewTurn();
@@ -138,9 +166,9 @@ public class HomeContinentFirstTest {
     }
 
     @Test
-    public void openingEndsAtSixCities() {
+    public void openingEndsAtTwelveCities() {
         for (City c : game.getBoard().getCities()) {
-            if (a.getCities().size() >= 6) break;
+            if (a.getCities().size() >= 12) break;
             if (c.getOwner() == null) c.setOwner(a);
         }
         brain.startNewTurn();

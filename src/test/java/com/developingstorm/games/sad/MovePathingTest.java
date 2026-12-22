@@ -178,4 +178,48 @@ public class MovePathingTest {
         assertEquals(Type.ARMOR.getDist(), armor.life().movesLeft(), "moves kept for the player");
         assertFalse(armor.turn().isDone(), "waits for orders");
     }
+
+    private Location openSea() {
+        for (Location l : home.getLocation().getCircle(6)) {
+            if (free(l) && !game.getBoard().isLand(l)) {
+                boolean clear = true;
+                for (Location n : l.getCircle(3)) {
+                    if (!free(n)) clear = false;
+                }
+                if (clear) return l;
+            }
+        }
+        return null;
+    }
+
+    @Test
+    public void fighterWithOneMoveLeftStepsOneHex() {
+        Location from = openSea();
+        assertNotNull(from);
+        Unit f = place(Type.FIGHTER, from);
+        while (f.life().movesLeft() > 1) f.life().move();
+        Location to = from.getRing(1).get(0);
+
+        f.orderMove(to);
+        f.turn().attemptTurn();
+
+        assertTrue(refusals.isEmpty(), "refused: " + refusals);
+        assertEquals(to, f.getLocation());
+    }
+
+    @Test
+    public void fighterWithOneMoveLeftSetsOffOnALongerMove() {
+        Location from = openSea();
+        assertNotNull(from);
+        Unit f = place(Type.FIGHTER, from);
+        while (f.life().movesLeft() > 1) f.life().move();
+        Location to = from.getRing(3).get(0);
+
+        f.orderMove(to);
+        f.turn().attemptTurn();
+
+        assertTrue(refusals.isEmpty(), "refused: " + refusals);
+        assertEquals(1, from.distance(f.getLocation()));
+        assertEquals(OrderType.MOVE, f.getOrder().getType());
+    }
 }

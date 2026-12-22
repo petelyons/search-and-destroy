@@ -42,6 +42,29 @@ public class AIConfiguration {
     private boolean enableAdvancedThreatAssessment = true;
     private boolean enableInvasionCoordination = false;
 
+    // Tuning overrides (see Tuning for the table of values and defaults)
+    private final java.util.EnumMap<Tuning, Double> tuning = new java.util.EnumMap<>(Tuning.class);
+
+    /** The value of a tuning knob: this configuration's override, else the default. */
+    public double tune(Tuning t) {
+        Double v = this.tuning.get(t);
+        return v != null ? v : t.getDefault();
+    }
+
+    /** As {@link #tune}, rounded to a whole number. */
+    public int tuneInt(Tuning t) {
+        return (int) Math.round(tune(t));
+    }
+
+    public void setTuning(Tuning t, double value) {
+        this.tuning.put(t, value);
+    }
+
+    /** The overrides this configuration sets. */
+    public java.util.Map<Tuning, Double> getTuningOverrides() {
+        return java.util.Collections.unmodifiableMap(this.tuning);
+    }
+
     public enum ProductionStrategy {
         AGGRESSIVE,  // Build attack units
         BALANCED,    // Mix of all types
